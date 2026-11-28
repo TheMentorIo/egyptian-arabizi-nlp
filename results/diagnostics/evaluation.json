@@ -1,0 +1,17 @@
+{
+  "reserved_reviewed_pairs": 0,
+  "reserved_correct_pairs": 0,
+  "reserved_candidate_count": 143,
+  "reserved_pair_precision": null,
+  "reserved_character_coverage": null,
+  "audit_size": 200,
+  "audit_reviewed": 200,
+  "audit_correct": 195,
+  "audit_precision": 0.975,
+  "audit_target_met": false,
+  "audit_precision_wilson95": [
+    0.9428208558483829,
+    0.9892754385292123
+  ],
+  "human_verified_pairs": 195
+}

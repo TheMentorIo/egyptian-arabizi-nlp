@@ -1,0 +1,10 @@
+{
+  "input_records": 542947,
+  "source_characters": 1254215414,
+  "target_characters": 1085067700,
+  "automatic_pairs": 1240190,
+  "exported_source_characters": 45907842,
+  "exported_target_characters": 37219537,
+  "review_regions": 1699341,
+  "lower_median_source_words": 6
+}

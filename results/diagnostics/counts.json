@@ -1,0 +1,17 @@
+{
+  "input_records": 542947,
+  "automatic_pairs": 1240190,
+  "audit_population": 1239914,
+  "review_regions": 1699341,
+  "partial_records": 403067,
+  "records_without_candidates": 139839,
+  "whole_paragraphs": 41,
+  "reference_digest": "a81d734fa5255c76d376531cfcf43ad69473005a16cab2802c2e68665288ef23",
+  "audit_digest": "1584f11de3c74096db7212ba2b41a24f049eea44984322c02c97b948155d6de4",
+  "verified_pairs": 0,
+  "partial_passages": 1240149,
+  "learned_character_rules": 0,
+  "learned_forms": 0,
+  "elapsed_seconds": 191,
+  "source_sha256": "8f2868aaf3fe9d411b8517a61bb3f9d5baf3ec27f5ead17da8157a8c07a714bc"
+}

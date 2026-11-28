@@ -1,0 +1,26 @@
+# Raw dataset (3.25 GB) and lock files
+dataset.csv
+.~lock.*
+
+# Virtual environment and Python caches
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Large generated pipeline artifacts (reproducible via scripts)
+results/.run.lock
+results/pairs/provisional_pairs.csv
+results/diagnostics/review_queue.csv
+results/modeling/source_split.csv
+results/modeling/baseline.json
+results/modeling/raw_vocabulary.json
+results/pairs_v2/
+
+# Future large checkpoints / binary datasets
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.bin
+*.parquet
