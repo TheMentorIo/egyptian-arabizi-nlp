@@ -16,11 +16,16 @@ results/modeling/source_split.csv
 results/modeling/baseline.json
 results/modeling/raw_vocabulary.json
 results/pairs_v2/
+results/models/
+results/experiments/*.tmp
 
-# Future large checkpoints / binary datasets
+# Future large checkpoints / binary datasets / caches
 *.pt
 *.pth
 *.ckpt
 *.onnx
 *.bin
 *.parquet
+*.pkl
+*.sqlite*
+.pytest_cache/
