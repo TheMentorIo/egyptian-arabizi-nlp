@@ -96,19 +96,43 @@ def load_predictor(model_name: str):
         )
         return lambda text: model.predict(text, mode=mode_map[model_name])
 
+    if model_name in ("rnn_char", "rnn_context", "transformer_context"):
+        from modeling.train_neural import NeuralSentenceTransliterator
+
+        ckpt_map = {
+            "rnn_char": PROJECT / "results/models/rnn_char_best.pt",
+            "rnn_context": PROJECT / "results/models/rnn_context_best.pt",
+            "transformer_context": PROJECT / "results/models/transformer_context_best.pt",
+        }
+        return NeuralSentenceTransliterator.from_checkpoint(ckpt_map[model_name])
+
+    if model_name == "hybrid_final":
+        from modeling.models.hybrid_decoder import HybridTransliterator
+
+        return HybridTransliterator.load()
+
     raise ValueError(f"Unknown model name: {model_name}")
+
+
+def _eval_with_optional_batch(pairs: list[tuple[str, str, str]], obj, collect_examples: int = 0) -> dict:
+    if hasattr(obj, "predict_batch"):
+        preds = obj.predict_batch([p[1] for p in pairs])
+        lookup = {p[1]: h for p, h in zip(pairs, preds)}
+        return evaluate_predictions(pairs, lambda s: lookup[s], collect_examples=collect_examples)
+    return evaluate_predictions(pairs, obj, collect_examples=collect_examples)
 
 
 def evaluate_model(model_name: str, include_dev_v1: bool = False) -> dict:
     ensure_frozen_dev_splits()
-    predict_fn = load_predictor(model_name)
+    pred_obj = load_predictor(model_name)
+    predict_fn = pred_obj.predict if hasattr(pred_obj, "predict") else pred_obj
 
     t0 = time.monotonic()
     dev_v2_pairs = load_tsv_pairs(DEV_EVAL_10K)
-    dev_v2_res = evaluate_predictions(dev_v2_pairs, predict_fn, collect_examples=10)
+    dev_v2_res = _eval_with_optional_batch(dev_v2_pairs, pred_obj, collect_examples=10)
     elapsed_10k = round(time.monotonic() - t0, 2)
 
-    verified_res = evaluate_predictions(load_verified_pairs(), predict_fn, collect_examples=5)
+    verified_res = _eval_with_optional_batch(load_verified_pairs(), pred_obj, collect_examples=5)
 
     pdf_results = []
     for src, ref in PDF_EXAMPLES:
@@ -128,7 +152,7 @@ def evaluate_model(model_name: str, include_dev_v1: bool = False) -> dict:
             for part, r in pair_partitions()
             if part == "development"
         ]
-        report["dev_v1_61k"] = evaluate_predictions(dev_v1_pairs, predict_fn)
+        report["dev_v1_61k"] = _eval_with_optional_batch(dev_v1_pairs, pred_obj)
     return report
 
 
