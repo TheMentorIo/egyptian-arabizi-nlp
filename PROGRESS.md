@@ -42,12 +42,14 @@
   - [x] **Model 4 — `modeling/models/hybrid_decoder.py`** (Model 1 + `rnn_context_best.pt` + Arabic post-processing; tuned `lm=0.20, ambig=0.75, bonus=1.3`):
     - `hybrid_final`: `dev_10k` **CER=8.00%** (**best overall, 50.6% relative reduction vs baseline_v1**), **WER=23.95%**, **EM=9.78%** (`33.7s` for 10k) | `verified_195`: **CER=3.56%**, **EM=67.69%** | `dev_v1_61k`: **CER=3.12%**, **WER=10.02%**, **EM=64.92%**
   - [x] `modeling/train_neural.py` & `modeling/neural_data.py` (per-150-step & per-epoch `.pt` checkpointing + `--resume`)
-- [ ] **Phase 5 — Error Analysis & Final Model Selection**
-  - `modeling/error_analysis.py` → `results/experiments/comparison.json` & `error_analysis.md`
-- [ ] **Phase 6 — Submission Pipeline, Working Demo & Final Report**
-  - `predict_submission.py` (resumable/fast batch CSV inference)
-  - `demo/app.py` (Flask web + CLI demo)
+- [x] **Phase 5 — Error Analysis & Final Model Selection** *(2026-11-28)*
+  - `modeling/error_analysis.py` → `results/experiments/comparison.json` & `results/experiments/error_analysis.md`
+  - Selected `hybrid_final` (`dev_10k` **8.00% CER**, **23.95% WER**, **9.78% EM**, `ortho_norm_CER=7.65%`, `latin_leftover=175 (0.10%)`)
+- [x] **Phase 6 — Submission Pipeline, Working Demo & Final Report** *(2026-11-28)*
+  - `predict_submission.py`: resumable shard-checkpointed batch inference CLI (`ID,Franco` → `ID,Egyptian`) + integrity checks
+  - `demo/app.py` & `demo/templates/index.html`: Flask web UI + `--cli` + `--text` live demo
   - `docs/final_report.md` & updated `README.md`
+  - `tests/test_deliverables.py`: all **27/27** unit tests passing
 
 ---
 
@@ -73,4 +75,8 @@
 .venv/bin/python modeling/train_neural.py --model transformer --features context --epochs 8 --batch-size 256 --lr 2e-3 --resume
 .venv/bin/python modeling/models/hybrid_decoder.py --tune
 ```
-*(Loads the latest `results/models/<run>_last.pt` mid-epoch/epoch checkpoint and optimizer state.)*
+### Phase 6: Resumable Hidden-Test Submission
+```sh
+.venv/bin/python predict_submission.py --input test.csv --output submission.csv --model hybrid_final --resume
+```
+*(Skips completed `submission.csv.shards/chunk_XXXX.done` shards and verifies ID/row integrity on merge.)*

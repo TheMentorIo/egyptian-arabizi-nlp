@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Egyptian Arabizi → Egyptian Arabic Demo</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+    .subtitle { color: var(--muted); margin-bottom: 1.5rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    label { display: block; font-weight: 600; margin-bottom: 0.4rem; }
+    textarea {
+      width: 100%;
+      min-height: 110px;
+      background: #0b1120;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      font-size: 1rem;
+      font-family: inherit;
+      resize: vertical;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin-top: 0.9rem;
+    }
+    select, button {
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 0.55rem 0.9rem;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    select { background: #0b1120; color: var(--text); }
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      font-weight: 700;
+    }
+    button.primary:hover { background: var(--accent-dark); color: white; }
+    button.chip {
+      background: #0b1120;
+      color: var(--text);
+      font-size: 0.85rem;
+      padding: 0.35rem 0.7rem;
+    }
+    button.chip:hover { border-color: var(--accent); }
+    .examples { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+    .arabic-out {
+      dir: rtl;
+      direction: rtl;
+      text-align: right;
+      font-size: 1.45rem;
+      min-height: 70px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem;
+      white-space: pre-wrap;
+    }
+    .meta { color: var(--muted); font-size: 0.85rem; margin-top: 0.5rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 0.6rem;
+      text-align: left;
+    }
+    td.ar { direction: rtl; text-align: right; font-size: 1.15rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Egyptian Arabizi → Egyptian Arabic</h1>
+    <div class="subtitle">Cairo University NLP Project (Fall 2026) · Zero external data · Hybrid Statistical LM + PyTorch BiGRU Attention</div>
+
+    <div class="card">
+      <label for="francoInput">Input (Egyptian Arabizi / Franco)</label>
+      <textarea id="francoInput" placeholder="Type Franco-Arabic here, e.g. ana 3ayz aroo7 el gam3a...">ana 3ayz aroo7 el gam3a</textarea>
+
+      <div class="examples">
+        <button class="chip" onclick="setExample('ana 3ayz aroo7 el gam3a')">ana 3ayz aroo7 el gam3a</button>
+        <button class="chip" onclick="setExample('enta 3amel eh?')">enta 3amel eh?</button>
+        <button class="chip" onclick="setExample('ana mesh fahm el mawdoo3')">ana mesh fahm el mawdoo3</button>
+        <button class="chip" onclick="setExample('momken tesa3edny?')">momken tesa3edny?</button>
+        <button class="chip" onclick="setExample('el-nas fe el-beet 3amleen eh el-naharda?')">el-nas fe el-beet 3amleen eh el-naharda?</button>
+      </div>
+
+      <div class="controls">
+        <select id="modelSelect">
+          <option value="hybrid_final" selected>Hybrid Final (Model 4 — Best, 8.00% CER)</option>
+          <option value="stat_viterbi_lm">Statistical Viterbi + 3-gram LM (Model 1)</option>
+          <option value="rnn_context">BiGRU + Luong Attention w/ Context (Model 2)</option>
+          <option value="rnn_char">BiGRU + Luong Attention (Char Only)</option>
+          <option value="transformer_context">Compact Transformer w/ Context (Model 3)</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:0.4rem;margin:0;font-weight:500;">
+          <input type="checkbox" id="compareCheck" /> Compare all models
+        </label>
+        <button class="primary" onclick="runTranslit()">Transliterate</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>Egyptian Arabic Output</label>
+      <div id="arabicOutput" class="arabic-out">أنا عايز أروح الجامعة</div>
+      <div id="latencyMeta" class="meta">Ready.</div>
+      <div id="compareBox" style="display:none;">
+        <table>
+          <thead><tr><th>Model</th><th>Output</th></tr></thead>
+          <tbody id="compareBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function setExample(text) {
+      document.getElementById('francoInput').value = text;
+      runTranslit();
+    }
+    async function runTranslit() {
+      const text = document.getElementById('francoInput').value;
+      const model = document.getElementById('modelSelect').value;
+      const compare = document.getElementById('compareCheck').checked;
+      document.getElementById('latencyMeta').textContent = 'Running...';
+      try {
+        const res = await fetch('/api/transliterate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, model, compare })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          document.getElementById('latencyMeta').textContent = data.error || 'Error';
+          return;
+        }
+        document.getElementById('arabicOutput').textContent = data.output;
+        document.getElementById('latencyMeta').textContent = `Model: ${data.model} · Latency: ${data.latency_ms} ms`;
+        const box = document.getElementById('compareBox');
+        const body = document.getElementById('compareBody');
+        if (data.comparisons && Object.keys(data.comparisons).length) {
+          body.innerHTML = '';
+          for (const [m, out] of Object.entries(data.comparisons)) {
+            const tr = document.createElement('tr');
+            const td1 = document.createElement('td');
+            td1.textContent = m;
+            const td2 = document.createElement('td');
+            td2.className = 'ar';
+            td2.textContent = out;
+            tr.appendChild(td1);
+            tr.appendChild(td2);
+            body.appendChild(tr);
+          }
+          box.style.display = 'block';
+        } else {
+          box.style.display = 'none';
+        }
+      } catch (err) {
+        document.getElementById('latencyMeta').textContent = 'Request failed: ' + err;
+      }
+    }
+  </script>
+</body>
+</html>
