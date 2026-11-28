@@ -3,7 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from modeling.features import align_sentence_words, tokenize_with_spans
+from cleaning.phonetics import LATIN_RE
+from modeling.features import (
+    align_sentence_words,
+    clean_arabic_clitics_and_hyphens,
+    tokenize_with_spans,
+)
 from modeling.models.statistical_lm import StatisticalLMTransliterator, train_statistical_lm
 
 
@@ -22,6 +27,49 @@ class StatisticalLMTests(unittest.TestCase):
         pairs2, _ = align_sentence_words("ana mesh fahm el mawdoo3", "أنا مش فاهم الموضوع")
         self.assertIn(("fahm", "فاهم"), pairs2)
         self.assertIn(("el mawdoo3", "الموضوع"), pairs2)
+
+        # Non-proclitic words with empty soft skeletons ('ya', 'awy') must NOT merge!
+        pairs3, _ = align_sentence_words("7elwa awy ya hnm", "حلوة أوي يا هانم")
+        self.assertNotIn(("7elwa awy", "حلوة"), pairs3)
+        self.assertNotIn(("ya hnm", "هانم"), pairs3)
+        self.assertIn(("7elwa", "حلوة"), pairs3)
+
+    def test_english_as_franco_and_clitic_hyphen_cleanup(self):
+        # Mixed-Latin targets like "PDF" or "org أو" must not pollute lexicon alignment.
+        pairs, _ = align_sentence_words("open org file", "افتح أورج PDF", track_ascii=True)
+        self.assertIn(("org", "أورج"), pairs)
+        self.assertTrue(all(not LATIN_RE.search(ap) for _, ap in pairs))
+
+        # Every English/Latin word (including org, book, OOV tokens) must transliterate to Arabic.
+        lexicon = {
+            "org": [("أورج", -0.05)],
+            "book": [("بوك", -0.01)],
+        }
+        char_table = {
+            "1:f": [("ف", -0.1)],
+            "1:o": [("و", -0.1)],
+            "1:b": [("ب", -0.1)],
+            "1:a": [("ا", -0.1)],
+            "1:r": [("ر", -0.1)],
+        }
+        model = StatisticalLMTransliterator(
+            lexicon=lexicon,
+            ascii_keep={"org", "book"},
+            char_table=char_table,
+            unigrams={"أورج": -1.0, "بوك": -1.0},
+            bigrams={},
+            trigrams={},
+            unk_logp=-8.0,
+        )
+        out = model.predict("org book foobar", mode="viterbi_lm")
+        self.assertIn("أورج", out)
+        self.assertIn("بوك", out)
+        self.assertFalse(LATIN_RE.search(out), f"Expected zero Latin leftovers in {out!r}")
+
+        self.assertEqual(
+            clean_arabic_clitics_and_hyphens("ال-تلفزيون ال-التوحد على-تلفزيون و مية علماء'"),
+            "التلفزيون التوحد على تلفزيون ومية علماء",
+        )
 
     def test_viterbi_homograph_disambiguation(self):
         # "fahm" has equal lexicon priors for "فهم" and "فاهم", LM prefers "مش فاهم"

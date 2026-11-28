@@ -49,9 +49,9 @@ def _extract_examples_from_tsv(
                 continue
             fw, aligned = align_sentence_indexed(franco, row[idx_a])
             for start_i, end_i, fp, ap in aligned:
-                if not (1 <= len(fp) <= 24 and 1 <= len(ap) <= 24):
+                if end_i - start_i != 1 or not (1 <= len(fp) <= 24 and 1 <= len(ap) <= 24):
                     continue
-                if " " in ap or not LATIN_RE.search(fp) or not ARABIC_RE.search(ap):
+                if " " in fp or " " in ap or not LATIN_RE.search(fp) or not ARABIC_RE.search(ap):
                     continue
                 key = (fp, ap)
                 if type_counts[key] >= max_per_type:
@@ -69,10 +69,11 @@ def build_neural_datasets(
     dev_tsv: Path = PROJECT / "results/pairs_v2/dev.tsv",
     dev_tune_tsv: Path = PROJECT / "results/pairs_v2/dev_tune_1k.tsv",
     dev_eval_tsv: Path = PROJECT / "results/pairs_v2/dev_eval_10k.tsv",
-    output_dir: Path = PROJECT / "results/models/neural_data",
-    train_size: int = 80000,
-    val_size: int = 3000,
-    max_per_type: int = 15,
+    output_dir: Path = PROJECT / "results/models/neural_data_v2",
+    train_size: int = 120000,
+    val_size: int = 4000,
+    max_per_type: int = 60,
+    min_sim: float = 0.88,
     resume: bool = True,
 ) -> tuple[Path, Path, Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -84,9 +85,9 @@ def build_neural_datasets(
         return train_out, val_out, vocab_out
 
     t0 = time.monotonic()
-    print(f"Building up to {train_size:,} curated training examples...", flush=True)
+    print(f"Building up to {train_size:,} curated 1:1 training examples (min_sim={min_sim})...", flush=True)
     train_examples = _extract_examples_from_tsv(
-        train_tsv, target_count=train_size, max_per_type=max_per_type, min_sim=0.85
+        train_tsv, target_count=train_size, max_per_type=max_per_type, min_sim=min_sim
     )
 
     # Strictly exclude dev_eval_10k.tsv from val_neural.tsv
@@ -102,8 +103,8 @@ def build_neural_datasets(
             _extract_examples_from_tsv(
                 dev_tune_tsv,
                 target_count=val_size,
-                max_per_type=10,
-                min_sim=0.80,
+                max_per_type=max(10, max_per_type // 3),
+                min_sim=min(min_sim, 0.85),
                 exclude_norms=eval_norms,
             )
         )
@@ -111,8 +112,8 @@ def build_neural_datasets(
         extra = _extract_examples_from_tsv(
             dev_tsv,
             target_count=val_size - len(val_examples),
-            max_per_type=10,
-            min_sim=0.85,
+            max_per_type=max(10, max_per_type // 3),
+            min_sim=min_sim,
             exclude_norms=eval_norms,
         )
         val_examples.extend(extra)
@@ -161,9 +162,11 @@ def build_neural_datasets(
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--train-size", type=int, default=80000)
-    parser.add_argument("--val-size", type=int, default=3000)
-    parser.add_argument("--max-per-type", type=int, default=15)
+    parser.add_argument("--output-dir", type=Path, default=PROJECT / "results/models/neural_data_v2")
+    parser.add_argument("--train-size", type=int, default=120000)
+    parser.add_argument("--val-size", type=int, default=4000)
+    parser.add_argument("--max-per-type", type=int, default=60)
+    parser.add_argument("--min-sim", type=float, default=0.88)
     parser.add_argument(
         "--resume",
         action=argparse.BooleanOptionalAction,
@@ -171,9 +174,11 @@ def main():
     )
     args = parser.parse_args()
     build_neural_datasets(
+        output_dir=args.output_dir,
         train_size=args.train_size,
         val_size=args.val_size,
         max_per_type=args.max_per_type,
+        min_sim=args.min_sim,
         resume=args.resume,
     )
 

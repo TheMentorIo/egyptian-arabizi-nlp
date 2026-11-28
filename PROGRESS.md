@@ -50,6 +50,15 @@
   - `demo/app.py` & `demo/templates/index.html`: Flask web UI + `--cli` + `--text` live demo
   - `docs/final_report.md` & updated `README.md`
   - `tests/test_deliverables.py`: all **27/27** unit tests passing
+- [x] **Phase 7 — Performance Diagnosis & v2 Model Upgrade + English-as-Franco Policy** *(2026-11-28)*
+  - **Root causes fixed:** proclitic-restricted `2:1` merges (`FRANCO_PROCLITICS` + `PROCLITIC_AR_PREFIXES`), length-normalized `2:1` LM steps (`2.0 * lambda_lm`), `not LATIN_RE.search(ap)` Pass B filtering + phonetic fallback (`LATIN_TO_AR_FALLBACK`), strict `1:1` `neural_data_v2` (`120k`/`4k`, eliminating `و وربنا` duplication), `Seq2SeqTransformer` Pre-LN + `d_model**-0.5` embedding init + final `LayerNorm` + warmup, teacher-forced `HybridTransliterator` candidate scoring (`score_candidates_batch`), clitic/hyphen cleanup, and phonetic English-as-Franco transliteration (`org -> أورج`, `book -> بوك`, `0` Latin leftovers).
+  - **Before → After (`dev_eval_10k`):**
+    - `stat_viterbi_lm`: `8.40%` → **7.42% CER** (`25.98%` → **21.58% WER**, `9.12%` → **11.37% EM**, `ver_195_no_latin` = **1.94% CER**)
+    - `rnn_char`: `17.12%` → **10.66% CER** (`55.43%` → **36.87% WER**)
+    - `rnn_context`: `13.93%` → **11.27% CER** (`43.28%` → **36.94% WER**, `val_word_CER` = **6.32%**)
+    - `transformer_context`: `25.48%` → **12.10% CER** (`68.21%` → **39.19% WER**, `val_word_CER` = **6.89%**)
+    - `hybrid_final` (Selected): `8.00%` → **7.22% CER** (`23.95%` → **20.82% WER**, `9.78%` → **12.26% EM**; `lit_92` = **5.06% CER**; `dev_10k_no_latin` = **6.47% CER**; `ver_195_no_latin` = **2.30% CER**; `dev_v1_61k` = **3.13% CER**; `0` Latin leftovers)
+  - Verified **29/29** unit tests (`python3 -m unittest discover -s tests -v`) and updated `docs/final_report.md`, `README.md`, `PROGRESS.md`.
 
 ---
 
@@ -61,18 +70,18 @@
 ```
 *(Skips any completed `results/pairs_v2/shards/chunk_XXXX.done` and continues from the next chunk.)*
 
-### Phase 4A: Statistical Contextual LM (Model 1)
+### Phase 4A: Statistical Contextual LM (Model 1 v2)
 ```sh
-.venv/bin/python modeling/models/statistical_lm.py --workers 3 --chunk-size 500000 --resume
+.venv/bin/python modeling/models/statistical_lm.py --min-sim 0.80 --workers 3 --chunk-size 500000 --resume
 ```
 *(Skips completed `results/models/stat_lm_work/chunk_XXX.done` shards and compiles via low-RAM 2-pass merge.)*
 
-### Phase 4B: Neural & Hybrid Training
+### Phase 4B: Neural & Hybrid Training (v2)
 ```sh
-.venv/bin/python modeling/neural_data.py --resume
-.venv/bin/python modeling/train_neural.py --model rnn --features char --epochs 8 --batch-size 256 --lr 3e-3 --resume
-.venv/bin/python modeling/train_neural.py --model rnn --features context --epochs 8 --batch-size 256 --lr 3e-3 --resume
-.venv/bin/python modeling/train_neural.py --model transformer --features context --epochs 8 --batch-size 256 --lr 2e-3 --resume
+.venv/bin/python modeling/neural_data.py --output-dir results/models/neural_data_v2 --train-size 120000 --val-size 4000 --max-per-type 60 --min-sim 0.88 --resume
+.venv/bin/python modeling/train_neural.py --model rnn --features context --data-dir results/models/neural_data_v2 --run-name rnn_context --epochs 8 --batch-size 256 --lr 3e-3 --resume
+.venv/bin/python modeling/train_neural.py --model transformer --features context --data-dir results/models/neural_data_v2 --run-name transformer_context --epochs 8 --batch-size 256 --lr 2.5e-3 --resume
+.venv/bin/python modeling/train_neural.py --model rnn --features char --data-dir results/models/neural_data_v2 --run-name rnn_char --epochs 8 --batch-size 256 --lr 3e-3 --resume
 .venv/bin/python modeling/models/hybrid_decoder.py --tune
 ```
 ### Phase 6: Resumable Hidden-Test Submission

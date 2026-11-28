@@ -27,6 +27,44 @@ WORD_TOKEN_RE = re.compile(
 )
 ARABIZI_DIGIT_RE = re.compile(r"[23456789]")
 
+FRANCO_PROCLITICS = {
+    "el", "al", "il", "ul", "w", "we", "wa", "b", "be", "bi",
+    "f", "fe", "fi", "l", "le", "li", "ll", "lel", "wel", "wal",
+    "bel", "fel", "fil", "k", "ka", "s", "sa", "3al", "3l",
+}
+PROCLITIC_AR_PREFIXES = {
+    "el": ("ال", "ل"), "al": ("ال", "ل"), "il": ("ال", "ل"), "ul": ("ال", "ل"),
+    "w": ("و",), "we": ("و",), "wa": ("و",),
+    "b": ("ب",), "be": ("ب",), "bi": ("ب",),
+    "f": ("ف",), "fe": ("ف",), "fi": ("ف",),
+    "l": ("ل",), "le": ("ل",), "li": ("ل",), "ll": ("لل", "ل"), "lel": ("لل", "ل"),
+    "wel": ("وال", "ول"), "wal": ("وال", "ول"), "bel": ("بال", "بل"),
+    "fel": ("فال", "فل"), "fil": ("فال", "فل"),
+    "k": ("ك",), "ka": ("ك",), "s": ("س",), "sa": ("س",),
+    "3al": ("عال", "عل"), "3l": ("عال", "عل"),
+}
+
+
+def _can_merge_proclitic(fw_tok: str, fsoft_tok: str, aw_tok: str) -> bool:
+    return (
+        fw_tok in FRANCO_PROCLITICS
+        and bool(fsoft_tok)
+        and len(aw_tok) >= 3
+        and aw_tok.startswith(PROCLITIC_AR_PREFIXES[fw_tok])
+    )
+
+
+def clean_arabic_clitics_and_hyphens(text: str) -> str:
+    """Clean stray apostrophes, unmerged clitic hyphens, and detached ال/و prefixes."""
+    text = re.sub(r"(?<=[\u0621-\u064A])'", "", text)
+    text = re.sub(r"(^|\s)([وفبك]?)ال-(?=ال[\u0621-\u064A])", r"\1\2", text)
+    text = re.sub(r"(^|\s)([وفبك]?ال|لل|و|ب|ف|ل)-(?=[\u0621-\u064A])", r"\1\2", text)
+    text = re.sub(r"(?<=[\u0621-\u064A])-(?=[\u0621-\u064A])", " ", text)
+    text = re.sub(r"(^|\s)([وفبك]?)ال\s+(?=ال[\u0621-\u064A])", r"\1\2", text)
+    text = re.sub(r"(^|\s)([وفبك]?ال)\s+(?=[\u0621-\u064A])", r"\1\2", text)
+    text = re.sub(r"(^|\s)و\s+(?=[\u0621-\u064A])", r"\1و", text)
+    return text
+
 
 def tokenize_with_spans(text: str) -> list[tuple[int, int, str, bool]]:
     """Return (start, end, token, is_word) preserving apostrophe digraphs and punctuation."""
@@ -43,20 +81,12 @@ def _join_dedup(a: str, b: str) -> str:
     return a + b
 
 
-def align_sentence_words(
-    franco: str, arabic: str, track_ascii: bool = False
-) -> tuple[list[tuple[str, str]], list[str]]:
-    """Align Franco and Egyptian Arabic word tokens via soft-phonetic monotonic DP.
-
-    Returns (transliteration_pairs, ascii_identity_words).
-    """
-    fw = [tok.casefold() for tok in WORD_RE.findall(franco)]
-    aw = [DIACRITICS_RE.sub("", tok) for tok in WORD_RE.findall(arabic)]
-    if not fw or not aw:
-        return [], []
-
+def _align_core(
+    fw: list[str], aw: list[str], track_ascii: bool = False
+) -> tuple[list[tuple[int, int, str, str]], list[str]]:
+    """Core monotonic DP word aligner with strict proclitic-only 2:1 merges."""
     m, n = len(fw), len(aw)
-    if m > 120 or n > 120:
+    if m == 0 or n == 0 or m > 120 or n > 120:
         return [], []
 
     fs = [sound_v2(w) for w in fw]
@@ -64,16 +94,16 @@ def align_sentence_words(
     fsoft = [s.translate(SOFT_STRIP_TRANS) for s in fs]
     asoft = [s.translate(SOFT_STRIP_TRANS) for s in as_]
 
-    # Fast linear O(m+n) path when the whole sentence aligns monotonically 1:1 / 2:1 / 1:2.
-    fast_pairs: list[tuple[str, str]] = []
+    # Fast linear O(m+n) path when the whole sentence aligns monotonically.
+    fast_out: list[tuple[int, int, str, str]] = []
     fast_ascii: list[str] = []
     i = j = 0
     fast_ok = True
     while i < m and j < n:
         if fs[i] == as_[j] or (fsoft[i] and fsoft[i] == asoft[j]):
             fp, ap = fw[i], aw[j]
-            if LATIN_RE.search(fp) and ARABIC_RE.search(ap):
-                fast_pairs.append((fp, ap))
+            if LATIN_RE.search(fp) and ARABIC_RE.search(ap) and not LATIN_RE.search(ap):
+                fast_out.append((i, i + 1, fp, ap))
             elif (
                 track_ascii
                 and fp == ap.casefold()
@@ -83,14 +113,18 @@ def align_sentence_words(
                 fast_ascii.append(fp)
             i += 1
             j += 1
-        elif i + 1 < m and (
-            _join_dedup(fs[i], fs[i + 1]) == as_[j]
-            or (fsoft[i] and _join_dedup(fsoft[i], fsoft[i + 1]) == asoft[j])
+        elif (
+            i + 1 < m
+            and _can_merge_proclitic(fw[i], fsoft[i], aw[j])
+            and (
+                _join_dedup(fs[i], fs[i + 1]) == as_[j]
+                or _join_dedup(fsoft[i], fsoft[i + 1]) == asoft[j]
+            )
         ):
             fp = fw[i] + " " + fw[i + 1]
             ap = aw[j]
-            if LATIN_RE.search(fp) and ARABIC_RE.search(ap):
-                fast_pairs.append((fp, ap))
+            if LATIN_RE.search(fp) and ARABIC_RE.search(ap) and not LATIN_RE.search(ap):
+                fast_out.append((i, i + 2, fp, ap))
             i += 2
             j += 1
         elif j + 1 < n and (
@@ -99,27 +133,24 @@ def align_sentence_words(
         ):
             fp = fw[i]
             ap = aw[j] + " " + aw[j + 1]
-            if LATIN_RE.search(fp) and ARABIC_RE.search(ap):
-                fast_pairs.append((fp, ap))
+            if LATIN_RE.search(fp) and ARABIC_RE.search(ap) and not LATIN_RE.search(ap):
+                fast_out.append((i, i + 1, fp, ap))
             i += 1
             j += 2
         else:
             fast_ok = False
             break
     if fast_ok and i == m and j == n:
-        return fast_pairs, fast_ascii
+        return fast_out, fast_ascii
 
-    # Precompute 2-word phonetic joins in O(m + n) before banded DP.
     f2_s = [""] + [_join_dedup(fs[k - 1], fs[k]) for k in range(1, m)]
     f2_soft = [""] + [_join_dedup(fsoft[k - 1], fsoft[k]) for k in range(1, m)]
     a2_s = [""] + [_join_dedup(as_[k - 1], as_[k]) for k in range(1, n)]
     a2_soft = [""] + [_join_dedup(asoft[k - 1], asoft[k]) for k in range(1, n)]
-    fw_cf = fw
     aw_cf = [w.casefold() for w in aw]
 
     dp = [[0.0] * (n + 1) for _ in range(m + 1)]
     back: list[list[tuple[int, int] | None]] = [[None] * (n + 1) for _ in range(m + 1)]
-
     skip_pen = -0.35
     for i in range(1, m + 1):
         dp[i][0] = dp[i - 1][0] + skip_pen
@@ -130,29 +161,26 @@ def align_sentence_words(
 
     band = max(4, int(0.18 * max(m, n)))
     ratio_nm = n / max(1, m)
-
     for i in range(1, m + 1):
-        fi_raw = fw_cf[i - 1]
+        fi_raw = fw[i - 1]
         fi = fs[i - 1]
         fis = fsoft[i - 1]
         len_fis = len(fis)
         j_center = int(i * ratio_nm)
         j_lo = max(1, j_center - band)
         j_hi = min(n, j_center + band)
+        can_proclitic = i >= 2 and fw[i - 2] in FRANCO_PROCLITICS and bool(fsoft[i - 2])
 
         for j in range(1, n + 1):
             best_val = dp[i - 1][j] + skip_pen
             best_prev = (i - 1, j)
-
             v_ins = dp[i][j - 1] + skip_pen
             if v_ins > best_val:
                 best_val = v_ins
                 best_prev = (i, j - 1)
-
             if j_lo <= j <= j_hi:
                 aj = as_[j - 1]
                 ajs = asoft[j - 1]
-
                 if fi_raw == aw_cf[j - 1] or fi == aj:
                     s11 = 2.0
                 elif fis and fis == ajs:
@@ -167,36 +195,33 @@ def align_sentence_words(
                     s11 = 1.1
                 else:
                     s11 = -1.5
-
                 cand11 = dp[i - 1][j - 1] + s11
                 if cand11 > best_val:
                     best_val = cand11
                     best_prev = (i - 1, j - 1)
 
-                if i >= 2:
-                    f2s_i = f2_s[i - 1]
-                    f2soft_i = f2_soft[i - 1]
-                    if f2s_i == aj or (f2soft_i and f2soft_i == ajs):
-                        s21 = 2.45 if f2s_i == aj else 2.25
-                        cand21 = dp[i - 2][j - 1] + s21
-                        if cand21 > best_val:
-                            best_val = cand21
-                            best_prev = (i - 2, j - 1)
+                if (
+                    can_proclitic
+                    and len(aw[j - 1]) >= 3
+                    and aw[j - 1].startswith(PROCLITIC_AR_PREFIXES[fw[i - 2]])
+                    and (f2_s[i - 1] == aj or (f2_soft[i - 1] and f2_soft[i - 1] == ajs))
+                ):
+                    s21 = 2.45 if f2_s[i - 1] == aj else 2.25
+                    cand21 = dp[i - 2][j - 1] + s21
+                    if cand21 > best_val:
+                        best_val = cand21
+                        best_prev = (i - 2, j - 1)
 
-                if j >= 2:
-                    a2s_j = a2_s[j - 1]
-                    a2soft_j = a2_soft[j - 1]
-                    if fi == a2s_j or (fis and fis == a2soft_j):
-                        s12 = 2.3 if fi == a2s_j else 2.1
-                        cand12 = dp[i - 1][j - 2] + s12
-                        if cand12 > best_val:
-                            best_val = cand12
-                            best_prev = (i - 1, j - 2)
-
+                if j >= 2 and (fi == a2_s[j - 1] or (fis and fis == a2_soft[j - 1])):
+                    s12 = 2.3 if fi == a2_s[j - 1] else 2.1
+                    cand12 = dp[i - 1][j - 2] + s12
+                    if cand12 > best_val:
+                        best_val = cand12
+                        best_prev = (i - 1, j - 2)
             dp[i][j] = best_val
             back[i][j] = best_prev
 
-    pairs: list[tuple[str, str]] = []
+    out: list[tuple[int, int, str, str]] = []
     ascii_kept: list[str] = []
     i, j = m, n
     while i > 0 or j > 0:
@@ -207,8 +232,8 @@ def align_sentence_words(
         if pi < i and pj < j:
             fp = " ".join(fw[pi:i])
             ap = " ".join(aw[pj:j])
-            if LATIN_RE.search(fp) and ARABIC_RE.search(ap):
-                pairs.append((fp, ap))
+            if LATIN_RE.search(fp) and ARABIC_RE.search(ap) and not LATIN_RE.search(ap):
+                out.append((pi, i, fp, ap))
             elif (
                 track_ascii
                 and i - pi == 1
@@ -219,9 +244,29 @@ def align_sentence_words(
             ):
                 ascii_kept.append(fp)
         i, j = pi, pj
-    pairs.reverse()
+    out.reverse()
     ascii_kept.reverse()
-    return pairs, ascii_kept
+    return out, ascii_kept
+
+
+def align_sentence_words(
+    franco: str, arabic: str, track_ascii: bool = False
+) -> tuple[list[tuple[str, str]], list[str]]:
+    """Align Franco and Egyptian Arabic word tokens via soft-phonetic monotonic DP."""
+    fw = [tok.casefold() for tok in WORD_RE.findall(franco)]
+    aw = [DIACRITICS_RE.sub("", tok) for tok in WORD_RE.findall(arabic)]
+    aligned, ascii_kept = _align_core(fw, aw, track_ascii=track_ascii)
+    return [(fp, ap) for _, _, fp, ap in aligned], ascii_kept
+
+
+def align_sentence_indexed(
+    franco: str, arabic: str
+) -> tuple[list[str], list[tuple[int, int, str, str]]]:
+    """Align Franco and Arabic words and return (franco_words, [(start_i, end_i, fp, ap)])."""
+    fw = [tok.casefold() for tok in WORD_RE.findall(franco)]
+    aw = [DIACRITICS_RE.sub("", tok) for tok in WORD_RE.findall(arabic)]
+    aligned, _ = _align_core(fw, aw, track_ascii=False)
+    return fw, aligned
 
 
 def letters_v2(word: str, target: str) -> list[str]:
@@ -277,143 +322,6 @@ def extract_char_ngram_features(word: str, i: int) -> tuple[str, ...]:
         "2R:" + padded[idx : idx + 2],
         "1:" + padded[idx],
     )
-
-
-def align_sentence_indexed(
-    franco: str, arabic: str
-) -> tuple[list[str], list[tuple[int, int, str, str]]]:
-    """Align Franco and Arabic words and return (franco_words, [(start_i, end_i, fp, ap)])."""
-    fw = [tok.casefold() for tok in WORD_RE.findall(franco)]
-    aw = [DIACRITICS_RE.sub("", tok) for tok in WORD_RE.findall(arabic)]
-    if not fw or not aw or len(fw) > 120 or len(aw) > 120:
-        return fw, []
-
-    m, n = len(fw), len(aw)
-    fs = [sound_v2(w) for w in fw]
-    as_ = [sound_v2(w) for w in aw]
-    fsoft = [s.translate(SOFT_STRIP_TRANS) for s in fs]
-    asoft = [s.translate(SOFT_STRIP_TRANS) for s in as_]
-
-    fast_out: list[tuple[int, int, str, str]] = []
-    i = j = 0
-    fast_ok = True
-    while i < m and j < n:
-        if fs[i] == as_[j] or (fsoft[i] and fsoft[i] == asoft[j]):
-            fp, ap = fw[i], aw[j]
-            if LATIN_RE.search(fp) and ARABIC_RE.search(ap):
-                fast_out.append((i, i + 1, fp, ap))
-            i += 1
-            j += 1
-        elif i + 1 < m and (
-            _join_dedup(fs[i], fs[i + 1]) == as_[j]
-            or (fsoft[i] and _join_dedup(fsoft[i], fsoft[i + 1]) == asoft[j])
-        ):
-            fp = fw[i] + " " + fw[i + 1]
-            ap = aw[j]
-            if LATIN_RE.search(fp) and ARABIC_RE.search(ap):
-                fast_out.append((i, i + 2, fp, ap))
-            i += 2
-            j += 1
-        elif j + 1 < n and (
-            fs[i] == _join_dedup(as_[j], as_[j + 1])
-            or (fsoft[i] and fsoft[i] == _join_dedup(asoft[j], asoft[j + 1]))
-        ):
-            fp = fw[i]
-            ap = aw[j] + " " + aw[j + 1]
-            if LATIN_RE.search(fp) and ARABIC_RE.search(ap):
-                fast_out.append((i, i + 1, fp, ap))
-            i += 1
-            j += 2
-        else:
-            fast_ok = False
-            break
-    if fast_ok and i == m and j == n:
-        return fw, fast_out
-
-    f2_s = [""] + [_join_dedup(fs[k - 1], fs[k]) for k in range(1, m)]
-    f2_soft = [""] + [_join_dedup(fsoft[k - 1], fsoft[k]) for k in range(1, m)]
-    a2_s = [""] + [_join_dedup(as_[k - 1], as_[k]) for k in range(1, n)]
-    a2_soft = [""] + [_join_dedup(asoft[k - 1], asoft[k]) for k in range(1, n)]
-    aw_cf = [w.casefold() for w in aw]
-
-    dp = [[0.0] * (n + 1) for _ in range(m + 1)]
-    back: list[list[tuple[int, int] | None]] = [[None] * (n + 1) for _ in range(m + 1)]
-    skip_pen = -0.35
-    for i in range(1, m + 1):
-        dp[i][0] = dp[i - 1][0] + skip_pen
-        back[i][0] = (i - 1, 0)
-    for j in range(1, n + 1):
-        dp[0][j] = dp[0][j - 1] + skip_pen
-        back[0][j] = (0, j - 1)
-
-    band = max(4, int(0.18 * max(m, n)))
-    ratio_nm = n / max(1, m)
-    for i in range(1, m + 1):
-        fi_raw = fw[i - 1]
-        fi = fs[i - 1]
-        fis = fsoft[i - 1]
-        len_fis = len(fis)
-        j_center = int(i * ratio_nm)
-        j_lo = max(1, j_center - band)
-        j_hi = min(n, j_center + band)
-        for j in range(1, n + 1):
-            best_val = dp[i - 1][j] + skip_pen
-            best_prev = (i - 1, j)
-            v_ins = dp[i][j - 1] + skip_pen
-            if v_ins > best_val:
-                best_val = v_ins
-                best_prev = (i, j - 1)
-            if j_lo <= j <= j_hi:
-                aj = as_[j - 1]
-                ajs = asoft[j - 1]
-                if fi_raw == aw_cf[j - 1] or fi == aj:
-                    s11 = 2.0
-                elif fis and fis == ajs:
-                    s11 = 1.85
-                elif (
-                    len_fis >= 3
-                    and len(ajs) >= 3
-                    and abs(len_fis - len(ajs)) <= 1
-                    and (fis[0] == ajs[0] or fis[-1] == ajs[-1])
-                    and edit_distance(fis, ajs) <= 1
-                ):
-                    s11 = 1.1
-                else:
-                    s11 = -1.5
-                cand11 = dp[i - 1][j - 1] + s11
-                if cand11 > best_val:
-                    best_val = cand11
-                    best_prev = (i - 1, j - 1)
-                if i >= 2 and (f2_s[i - 1] == aj or (f2_soft[i - 1] and f2_soft[i - 1] == ajs)):
-                    s21 = 2.45 if f2_s[i - 1] == aj else 2.25
-                    cand21 = dp[i - 2][j - 1] + s21
-                    if cand21 > best_val:
-                        best_val = cand21
-                        best_prev = (i - 2, j - 1)
-                if j >= 2 and (fi == a2_s[j - 1] or (fis and fis == a2_soft[j - 1])):
-                    s12 = 2.3 if fi == a2_s[j - 1] else 2.1
-                    cand12 = dp[i - 1][j - 2] + s12
-                    if cand12 > best_val:
-                        best_val = cand12
-                        best_prev = (i - 1, j - 2)
-            dp[i][j] = best_val
-            back[i][j] = best_prev
-
-    out: list[tuple[int, int, str, str]] = []
-    i, j = m, n
-    while i > 0 or j > 0:
-        prev = back[i][j]
-        if prev is None:
-            break
-        pi, pj = prev
-        if pi < i and pj < j:
-            fp = " ".join(fw[pi:i])
-            ap = " ".join(aw[pj:j])
-            if LATIN_RE.search(fp) and ARABIC_RE.search(ap):
-                out.append((pi, i, fp, ap))
-        i, j = pi, pj
-    out.reverse()
-    return fw, out
 
 
 def build_context_window(

@@ -11,6 +11,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 
+from cleaning.phonetics import LATIN_RE
 from modeling.metrics import PDF_EXAMPLES, evaluate_predictions
 from modeling.train import pair_partitions, predictor
 
@@ -59,12 +60,17 @@ def ensure_frozen_dev_splits(seed: int = 261128) -> tuple[Path, Path]:
     return DEV_EVAL_10K, DEV_TUNE_1K
 
 
-def load_tsv_pairs(path: Path) -> list[tuple[str, str, str]]:
+def load_tsv_pairs_with_sim(path: Path) -> list[tuple[str, str, str, float]]:
     pairs = []
     with path.open(encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f, delimiter="\t"):
-            pairs.append((row["ID"], row["Franco"], row["Egyptian"]))
+            sim = float(row.get("sim", row.get("Similarity", "1.0")) or 1.0)
+            pairs.append((row["ID"], row["Franco"], row["Egyptian"], sim))
     return pairs
+
+
+def load_tsv_pairs(path: Path) -> list[tuple[str, str, str]]:
+    return [(rid, fr, ar) for rid, fr, ar, _ in load_tsv_pairs_with_sim(path)]
 
 
 def load_verified_pairs() -> list[tuple[str, str, str]]:
@@ -72,7 +78,7 @@ def load_verified_pairs() -> list[tuple[str, str, str]]:
         return [(r["ID"], r["Franco"], r["Egyptian"]) for r in csv.DictReader(f)]
 
 
-def load_predictor(model_name: str):
+def load_predictor(model_name: str, stat_path: Path | None = None):
     if model_name == "baseline_v1":
         base_path = PROJECT / "results/modeling/baseline.json"
         model = json.loads(base_path.read_text(encoding="utf-8"))
@@ -92,7 +98,7 @@ def load_predictor(model_name: str):
             "stat_viterbi_lm": "viterbi_lm",
         }
         model = StatisticalLMTransliterator.load(
-            PROJECT / "results/models/statistical_lm.pkl.gz"
+            stat_path or (PROJECT / "results/models/statistical_lm.pkl.gz")
         )
         return lambda text: model.predict(text, mode=mode_map[model_name])
 
@@ -109,7 +115,9 @@ def load_predictor(model_name: str):
     if model_name == "hybrid_final":
         from modeling.models.hybrid_decoder import HybridTransliterator
 
-        return HybridTransliterator.load()
+        return HybridTransliterator.load(
+            stat_path=stat_path or (PROJECT / "results/models/statistical_lm.pkl.gz")
+        )
 
     raise ValueError(f"Unknown model name: {model_name}")
 
@@ -122,17 +130,35 @@ def _eval_with_optional_batch(pairs: list[tuple[str, str, str]], obj, collect_ex
     return evaluate_predictions(pairs, obj, collect_examples=collect_examples)
 
 
-def evaluate_model(model_name: str, include_dev_v1: bool = False) -> dict:
+def evaluate_model(
+    model_name: str, include_dev_v1: bool = False, stat_path: Path | None = None
+) -> dict:
     ensure_frozen_dev_splits()
-    pred_obj = load_predictor(model_name)
+    pred_obj = load_predictor(model_name, stat_path=stat_path)
     predict_fn = pred_obj.predict if hasattr(pred_obj, "predict") else pred_obj
 
     t0 = time.monotonic()
-    dev_v2_pairs = load_tsv_pairs(DEV_EVAL_10K)
+    dev_v2_rows = load_tsv_pairs_with_sim(DEV_EVAL_10K)
+    dev_v2_pairs = [(rid, fr, ar) for rid, fr, ar, _ in dev_v2_rows]
+    literal_92_pairs = [(rid, fr, ar) for rid, fr, ar, sim in dev_v2_rows if sim >= 0.92]
+    dev_no_latin_pairs = [(rid, fr, ar) for rid, fr, ar in dev_v2_pairs if not LATIN_RE.search(ar)]
     dev_v2_res = _eval_with_optional_batch(dev_v2_pairs, pred_obj, collect_examples=10)
     elapsed_10k = round(time.monotonic() - t0, 2)
+    literal_92_res = (
+        _eval_with_optional_batch(literal_92_pairs, pred_obj) if literal_92_pairs else {}
+    )
+    dev_no_latin_res = (
+        _eval_with_optional_batch(dev_no_latin_pairs, pred_obj) if dev_no_latin_pairs else {}
+    )
 
-    verified_res = _eval_with_optional_batch(load_verified_pairs(), pred_obj, collect_examples=5)
+    verified_pairs = load_verified_pairs()
+    verified_res = _eval_with_optional_batch(verified_pairs, pred_obj, collect_examples=5)
+    verified_no_latin_pairs = [(rid, fr, ar) for rid, fr, ar in verified_pairs if not LATIN_RE.search(ar)]
+    verified_no_latin_res = (
+        _eval_with_optional_batch(verified_no_latin_pairs, pred_obj)
+        if verified_no_latin_pairs
+        else {}
+    )
 
     pdf_results = []
     for src, ref in PDF_EXAMPLES:
@@ -143,7 +169,10 @@ def evaluate_model(model_name: str, include_dev_v1: bool = False) -> dict:
         "model": model_name,
         "dev_eval_10k_seconds": elapsed_10k,
         "dev_eval_10k": dev_v2_res,
+        "dev_eval_10k_literal_92": literal_92_res,
+        "dev_eval_10k_no_latin": dev_no_latin_res,
         "verified_195": verified_res,
+        "verified_195_no_latin": verified_no_latin_res,
         "pdf_examples": pdf_results,
     }
     if include_dev_v1:
@@ -165,6 +194,7 @@ def main():
         help="Model names: baseline_v1 stat_word_unigram stat_char_ngram stat_viterbi_lm",
     )
     parser.add_argument("--include-dev-v1", action="store_true")
+    parser.add_argument("--stat-path", type=Path, default=None)
     parser.add_argument(
         "--output",
         type=Path,
@@ -175,13 +205,17 @@ def main():
     results = {}
     for m in args.models:
         print(f"Evaluating {m}...", flush=True)
-        res = evaluate_model(m, include_dev_v1=args.include_dev_v1)
+        res = evaluate_model(m, include_dev_v1=args.include_dev_v1, stat_path=args.stat_path)
         results[m] = res
         d10 = res["dev_eval_10k"]["all"]
+        lit = res.get("dev_eval_10k_literal_92", {}).get("all", {})
+        lit_str = f" | lit_92 CER={lit['CER']*100:.2f}%" if lit else ""
+        v_nl = res.get("verified_195_no_latin", {}).get("all", {})
         v195 = res["verified_195"]["all"]
+        v_nl_str = f" (no_lat {v_nl['CER']*100:.2f}%)" if v_nl else ""
         print(
-            f"  {m:18s} | dev_10k CER={d10['CER']*100:.2f}% WER={d10['WER']*100:.2f}% EM={d10['exact_match']*100:.2f}% ({res['dev_eval_10k_seconds']}s)"
-            f" | ver_195 CER={v195['CER']*100:.2f}% EM={v195['exact_match']*100:.2f}%",
+            f"  {m:18s} | dev_10k CER={d10['CER']*100:.2f}% WER={d10['WER']*100:.2f}% EM={d10['exact_match']*100:.2f}%{lit_str} ({res['dev_eval_10k_seconds']}s)"
+            f" | ver_195 CER={v195['CER']*100:.2f}%{v_nl_str} EM={v195['exact_match']*100:.2f}%",
             flush=True,
         )
         for ex in res["pdf_examples"]:

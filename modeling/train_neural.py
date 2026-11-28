@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -15,7 +16,12 @@ if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 
 from cleaning.phonetics import LATIN_RE
-from modeling.features import CharVocab, build_context_window, tokenize_with_spans
+from modeling.features import (
+    CharVocab,
+    build_context_window,
+    clean_arabic_clitics_and_hyphens,
+    tokenize_with_spans,
+)
 from modeling.metrics import edit_distance
 from modeling.models.seq2seq_rnn import Seq2SeqRNN
 from modeling.models.seq2seq_transformer import Seq2SeqTransformer
@@ -89,6 +95,7 @@ def build_model(config: dict, vocab_size: int, pad_id: int = 0) -> nn.Module:
             dim_feedforward=config.get("dim_feedforward", 256),
             dropout=config.get("dropout", 0.1),
             pad_id=pad_id,
+            norm_first=config.get("norm_first", False),
         )
     raise ValueError(f"Unknown model type: {config['model']}")
 
@@ -159,26 +166,37 @@ def train_neural(
         "model": model_type,
         "features": features,
         "emb_dim": 64,
-        "hidden_dim": 128,
+        "hidden_dim": 144,
         "enc_layers": 1,
         "d_model": 128,
         "nhead": 4,
         "num_enc_layers": 2,
         "num_dec_layers": 2,
         "dim_feedforward": 256,
+        "norm_first": True,
         "dropout": 0.15 if model_type == "rnn" else 0.10,
         "epochs": epochs,
         "batch_size": batch_size,
         "lr": lr,
+        "warmup_steps": 400,
     }
 
     model = build_model(config, len(vocab), pad_id=vocab.pad_id)
     n_params = sum(p.numel() for p in model.parameters())
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
     steps_per_epoch = max(1, (len(train_ds) + batch_size - 1) // batch_size)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-        optimizer, T_max=max(1, epochs * steps_per_epoch), eta_min=1e-4
-    )
+    total_steps = max(1, epochs * steps_per_epoch)
+    warmup_steps = min(config["warmup_steps"], max(1, total_steps // 10))
+    min_ratio = min(0.5, 1e-4 / max(lr, 1e-8))
+
+    def lr_lambda(step: int) -> float:
+        if step < warmup_steps:
+            return float(step + 1) / float(warmup_steps)
+        denom = max(1, total_steps - warmup_steps)
+        progress = min(1.0, float(step - warmup_steps) / float(denom))
+        return min_ratio + 0.5 * (1.0 - min_ratio) * (1.0 + math.cos(math.pi * progress))
+
+    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
     criterion = nn.CrossEntropyLoss(ignore_index=vocab.pad_id, label_smoothing=0.05)
 
     start_epoch = 0
@@ -311,6 +329,7 @@ class NeuralSentenceTransliterator:
         self.vocab = vocab
         self.features = features
         self._cache: dict[str, str] = {}
+        self._score_cache: dict[tuple[str, str], float] = {}
 
     @classmethod
     def from_checkpoint(cls, ckpt_path: Path) -> "NeuralSentenceTransliterator":
@@ -356,32 +375,63 @@ class NeuralSentenceTransliterator:
                         self._cache[inp] = pred
         return {inp: self._cache.get(inp, inp) for inp in inputs}
 
+    @torch.inference_mode()
+    def score_candidates_batch(
+        self, pairs: list[tuple[str, str]], batch_size: int = 256
+    ) -> dict[tuple[str, str], float]:
+        """Compute length-normalized teacher-forced log-probs for unique (input, arabic_candidate) pairs."""
+        missing = [pair for pair in dict.fromkeys(pairs) if pair not in self._score_cache]
+        if missing:
+            encoded = [
+                (
+                    pair,
+                    self.vocab.encode_text(pair[0], add_bos=False, add_eos=True),
+                    self.vocab.encode_text(pair[1], add_bos=True, add_eos=True),
+                )
+                for pair in missing
+            ]
+            encoded.sort(key=lambda x: (len(x[1]), len(x[2])))
+            for start in range(0, len(encoded), batch_size):
+                chunk = encoded[start : start + batch_size]
+                src_lens = torch.tensor([len(x[1]) for x in chunk], dtype=torch.long)
+                max_s = int(src_lens.max().item())
+                max_t = max(len(x[2]) for x in chunk)
+                src_pad = torch.full((len(chunk), max_s), self.vocab.pad_id, dtype=torch.long)
+                tgt_pad = torch.full((len(chunk), max_t), self.vocab.pad_id, dtype=torch.long)
+                for row_i, (_, s_ids, t_ids) in enumerate(chunk):
+                    src_pad[row_i, : len(s_ids)] = torch.tensor(s_ids, dtype=torch.long)
+                    tgt_pad[row_i, : len(t_ids)] = torch.tensor(t_ids, dtype=torch.long)
+                scores = self.model.score_candidates(src_pad, src_lens, tgt_pad)
+                for (pair, _, _), sc in zip(chunk, scores):
+                    if len(self._score_cache) < 400000:
+                        self._score_cache[pair] = sc
+        return {pair: self._score_cache.get(pair, -10.0) for pair in pairs}
+
     def predict_batch(self, sentences: list[str], batch_size: int = 256) -> list[str]:
         parsed = []
         needed_inputs: list[str] = []
 
         for sent in sentences:
             spans = tokenize_with_spans(sent)
-            words = [tok.casefold() for _, _, tok, is_w in spans if is_w]
-            word_idx_map = {}
-            w_pos = 0
+            word_indices = [idx for idx, (_, _, _, is_w) in enumerate(spans) if is_w]
+            words = [spans[idx][2].casefold() for idx in word_indices]
             token_keys: dict[int, tuple[str, str]] = {}
-            for sp_i, (_, _, tok, is_w) in enumerate(spans):
-                if is_w:
-                    word_idx_map[sp_i] = w_pos
-                    w_cf = tok.casefold()
-                    if LATIN_RE.search(w_cf):
-                        inp_key = (
-                            w_cf
-                            if self.features == "char"
-                            else build_context_window(words, w_pos, left_chars=8, right_chars=8)
-                        )
-                        token_keys[sp_i] = (inp_key, tok)
-                        needed_inputs.append(inp_key)
-                    w_pos += 1
+            for w_pos, sp_i in enumerate(word_indices):
+                tok = spans[sp_i][2]
+                w_cf = tok.casefold()
+                if LATIN_RE.search(w_cf):
+                    inp_key = (
+                        w_cf
+                        if self.features == "char"
+                        else build_context_window(words, w_pos, left_chars=8, right_chars=8)
+                    )
+                    token_keys[sp_i] = (inp_key, tok)
+                    needed_inputs.append(inp_key)
             parsed.append((sent, spans, token_keys))
 
-        preds_map = self.predict_batch_inputs(needed_inputs, batch_size=batch_size)
+        preds_map = (
+            self.predict_batch_inputs(needed_inputs, batch_size=batch_size) if needed_inputs else {}
+        )
         outputs: list[str] = []
 
         for sent, spans, token_keys in parsed:
@@ -405,10 +455,7 @@ class NeuralSentenceTransliterator:
                     parts.append(self._map_punct(tok, prev_tok, next_tok, sep_prev, sep_next))
                 end_char = e
             parts.append(sent[end_char:])
-            text_out = "".join(parts)
-            # Clean standalone Arabic definite article spacing ("ال مغربي" -> "المغربي")
-            text_out = _clean_arabic_spacing(text_out)
-            outputs.append(text_out)
+            outputs.append(clean_arabic_clitics_and_hyphens("".join(parts)))
         return outputs
 
     def predict(self, sentence: str) -> str:
@@ -416,18 +463,14 @@ class NeuralSentenceTransliterator:
 
 
 def _clean_arabic_spacing(text: str) -> str:
-    import re
-
-    text = re.sub(r"(?<=[\u0621-\u064A])'", "", text)
-    text = re.sub(r"(^|\s)([وفبك]?)ال\s+(?=ال[\u0621-\u064A])", r"\1\2", text)
-    text = re.sub(r"(^|\s)([وفبك]?ال)\s+(?=[\u0621-\u064A])", r"\1\2", text)
-    return text
+    return clean_arabic_clitics_and_hyphens(text)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=("rnn", "transformer"), required=True)
     parser.add_argument("--features", choices=("char", "context"), required=True)
+    parser.add_argument("--data-dir", type=Path, default=PROJECT / "results/models/neural_data_v2")
     parser.add_argument("--run-name", type=str, default=None)
     parser.add_argument("--epochs", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=256)
@@ -439,6 +482,7 @@ def main():
     train_neural(
         model_type=args.model,
         features=args.features,
+        data_dir=args.data_dir,
         run_name=args.run_name,
         epochs=args.epochs,
         batch_size=args.batch_size,

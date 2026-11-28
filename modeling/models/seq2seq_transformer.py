@@ -36,6 +36,7 @@ class Seq2SeqTransformer(nn.Module):
         dropout: float = 0.1,
         pad_id: int = 0,
         max_len: int = 96,
+        norm_first: bool = False,
     ):
         super().__init__()
         self.vocab_size = vocab_size
@@ -47,9 +48,13 @@ class Seq2SeqTransformer(nn.Module):
         self.dropout_p = dropout
         self.pad_id = pad_id
         self.max_len = max_len
+        self.norm_first = norm_first
         self.scale = math.sqrt(d_model)
 
         self.emb = nn.Embedding(vocab_size, d_model, padding_idx=pad_id)
+        nn.init.normal_(self.emb.weight, mean=0.0, std=d_model**-0.5)
+        with torch.no_grad():
+            self.emb.weight[pad_id].zero_()
         self.pos = PositionalEncoding(d_model, max_len=max_len)
         self.drop = nn.Dropout(dropout)
 
@@ -59,8 +64,14 @@ class Seq2SeqTransformer(nn.Module):
             dim_feedforward=dim_feedforward,
             dropout=dropout,
             batch_first=True,
+            norm_first=norm_first,
         )
-        self.encoder = nn.TransformerEncoder(enc_layer, num_layers=num_enc_layers)
+        self.encoder = nn.TransformerEncoder(
+            enc_layer,
+            num_layers=num_enc_layers,
+            norm=nn.LayerNorm(d_model) if norm_first else None,
+            enable_nested_tensor=not norm_first,
+        )
 
         dec_layer = nn.TransformerDecoderLayer(
             d_model=d_model,
@@ -68,8 +79,13 @@ class Seq2SeqTransformer(nn.Module):
             dim_feedforward=dim_feedforward,
             dropout=dropout,
             batch_first=True,
+            norm_first=norm_first,
         )
-        self.decoder = nn.TransformerDecoder(dec_layer, num_layers=num_dec_layers)
+        self.decoder = nn.TransformerDecoder(
+            dec_layer,
+            num_layers=num_dec_layers,
+            norm=nn.LayerNorm(d_model) if norm_first else None,
+        )
         self.out_proj = nn.Linear(d_model, vocab_size)
 
     def _causal_mask(self, size: int, device: torch.device) -> torch.Tensor:
@@ -146,3 +162,20 @@ class Seq2SeqTransformer(nn.Module):
 
         avg_lps = (log_probs / lengths.clamp(min=1.0)).tolist()
         return seqs, avg_lps
+
+    @torch.inference_mode()
+    def score_candidates(
+        self,
+        src_ids: torch.Tensor,
+        src_lens: torch.Tensor,
+        tgt_ids: torch.Tensor,
+    ) -> list[float]:
+        """Return length-normalized teacher-forced log-probabilities for target sequences."""
+        tgt_inp = tgt_ids[:, :-1]
+        tgt_out = tgt_ids[:, 1:]
+        logits = self.forward(src_ids, src_lens, tgt_inp)
+        log_probs = F.log_softmax(logits, dim=-1)
+        tok_lp = log_probs.gather(-1, tgt_out.unsqueeze(-1)).squeeze(-1)
+        mask = tgt_out.ne(self.pad_id)
+        avg_lps = (tok_lp * mask).sum(dim=-1) / mask.sum(dim=-1).clamp(min=1)
+        return avg_lps.tolist()

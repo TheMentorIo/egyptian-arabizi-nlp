@@ -19,7 +19,9 @@ if str(PROJECT) not in sys.path:
 from cleaning.phonetics import ARABIC_RE, DIACRITICS_RE, LATIN_RE, WORD_RE
 from modeling.features import (
     ARABIZI_DIGIT_RE,
+    FRANCO_PROCLITICS,
     align_sentence_words,
+    clean_arabic_clitics_and_hyphens,
     extract_char_ngram_features,
     letters_v2,
     tokenize_with_spans,
@@ -90,6 +92,14 @@ def _iter_clean_train_rows(
                 break
 
 
+LATIN_TO_AR_FALLBACK = {
+    "a": "ا", "b": "ب", "c": "ك", "d": "د", "e": "ي", "f": "ف", "g": "ج",
+    "h": "ه", "i": "ي", "j": "ج", "k": "ك", "l": "ل", "m": "م", "n": "ن",
+    "o": "و", "p": "ب", "q": "ق", "r": "ر", "s": "س", "t": "ت", "u": "و",
+    "v": "ف", "w": "و", "x": "كس", "y": "ي", "z": "ز",
+}
+
+
 class StatisticalLMTransliterator:
     """Contextual word/clitic + 1-5gram char + 3-gram Arabic LM Viterbi decoder."""
 
@@ -102,8 +112,9 @@ class StatisticalLMTransliterator:
         bigrams: dict[tuple[str, str], float],
         trigrams: dict[tuple[str, str, str], float],
         unk_logp: float,
-        lambda_lm: float = 0.35,
-        lambda_merge: float = 0.5,
+        lambda_lm: float = 0.20,
+        lambda_merge: float = 0.0,
+        ascii_ratio: dict[str, float] | None = None,
     ):
         self.lexicon = lexicon
         self.ascii_keep = ascii_keep
@@ -114,6 +125,7 @@ class StatisticalLMTransliterator:
         self.unk_logp = unk_logp
         self.lambda_lm = lambda_lm
         self.lambda_merge = lambda_merge
+        self.ascii_ratio = ascii_ratio or {}
         self._char_cache: dict[str, list[tuple[str, float]]] = {}
 
     def lm_logp(self, w_prev2: str, w_prev1: str, w_cur: str) -> float:
@@ -152,7 +164,7 @@ class StatisticalLMTransliterator:
                     if second_best is None or gap < second_best[0]:
                         second_best = (gap, i, opts[1][0])
             else:
-                chosen.append(ch)
+                chosen.append(LATIN_TO_AR_FALLBACK.get(ch.lower(), ""))
 
         best_str = "".join(chosen) or word
         res = [(best_str, -0.2)]
@@ -172,15 +184,8 @@ class StatisticalLMTransliterator:
             return [(word, 0.0)]
         cands = self.lexicon.get(word)
         if cands:
-            if word in self.ascii_keep:
-                return list(cands) + [(word, -2.5)]
             return list(cands)
-        if word in self.ascii_keep:
-            return [(word, 0.0)]
-        oov = list(self.char_candidates(word, top_k=1))
-        if not ARABIZI_DIGIT_RE.search(word) and len(word) >= 2:
-            oov.append((word, -5.5))
-        return oov
+        return list(self.char_candidates(word, top_k=2))
 
     @staticmethod
     def _map_punct(tok: str, prev_tok: str | None, next_tok: str | None, sep_prev: str, sep_next: str) -> str:
@@ -214,9 +219,11 @@ class StatisticalLMTransliterator:
         n_words = len(word_indices)
         words = [spans[idx][2].casefold() for idx in word_indices]
 
-        # Check which adjacent word pairs can merge (whitespace or single hyphen '-' only).
+        # Check which adjacent word pairs can merge (proclitic + whitespace or single hyphen '-').
         can_merge = [False] * max(0, n_words - 1)
         for k in range(n_words - 1):
+            if words[k] not in FRANCO_PROCLITICS:
+                continue
             sp_a = word_indices[k]
             sp_b = word_indices[k + 1]
             if sp_b == sp_a + 1:
@@ -236,8 +243,6 @@ class StatisticalLMTransliterator:
             if any(ch in between for ch in ".!?؟\n\r"):
                 breaks_after[k] = True
 
-        # DP beam: beams[k] holds list of (score, h2, h1, back_idx, emitted_text, consumed_from_k)
-        # Store states as tuples: (score, h2, h1, prev_k, prev_state_idx, emitted)
         states: list[list[tuple[float, str, str, int, int, str]]] = [[] for _ in range(n_words + 1)]
         states[0].append((0.0, "<s>", "<s>", -1, -1, ""))
 
@@ -249,7 +254,12 @@ class StatisticalLMTransliterator:
             cur_beam = cur_beam[:beam_width]
             states[k] = cur_beam
 
-            cands_1 = self._word_candidates(words[k])
+            orig_tok = spans[word_indices[k]][2]
+            cands_1 = (
+                [(orig_tok, 0.0)]
+                if not LATIN_RE.search(words[k])
+                else self._word_candidates(words[k])
+            )
             for s_idx, (sc, h2, h1, _, _, _) in enumerate(cur_beam):
                 for ar_w, lex_lp in cands_1:
                     lm_lp = self.lm_logp(h2, h1, ar_w)
@@ -263,10 +273,11 @@ class StatisticalLMTransliterator:
                     if cands_2:
                         for ar_w, lex_lp in cands_2[:4]:
                             lm_lp = self.lm_logp(h2, h1, ar_w)
+                            # Length-normalize 2:1 merge so it does not dodge an LM step.
                             new_sc = (
                                 sc
                                 + lex_lp
-                                + self.lambda_lm * lm_lp
+                                + 2.0 * self.lambda_lm * lm_lp
                                 + self.lambda_merge
                             )
                             nh2, nh1 = ("<s>", "<s>") if breaks_after[k + 1] else (h1, ar_w)
@@ -309,7 +320,7 @@ class StatisticalLMTransliterator:
                 end_char = e
                 sp_i += 1
         out_parts.append(text[end_char:])
-        return "".join(out_parts)
+        return clean_arabic_clitics_and_hyphens("".join(out_parts))
 
     def _predict_greedy(self, text: str, spans: list[tuple[int, int, str, bool]], mode: str) -> str:
         out_parts: list[str] = []
@@ -373,6 +384,7 @@ class StatisticalLMTransliterator:
             "unk_logp": self.unk_logp,
             "lambda_lm": self.lambda_lm,
             "lambda_merge": self.lambda_merge,
+            "ascii_ratio": self.ascii_ratio,
         }
         tmp = path.with_suffix(".tmp")
         with gzip.open(tmp, "wb") as f:
@@ -544,7 +556,7 @@ def train_statistical_lm(
 
     by_franco: dict[str, dict[str, int]] = defaultdict(dict)
     for (fp, ap), cnt in total_pairs.items():
-        if cnt >= min_word_cnt:
+        if cnt >= min_word_cnt and not LATIN_RE.search(ap):
             by_franco[fp][ap] = cnt
     del total_pairs
     gc.collect()
@@ -575,11 +587,9 @@ def train_statistical_lm(
                     for key in extract_char_ngram_features(fp, i):
                         char_emissions[key][piece] += weight
 
-    ascii_keep = set()
-    for w, a_cnt in total_ascii.items():
-        trans_tot = sum(by_franco.get(w, {}).values())
-        if a_cnt >= max(3 if is_small else 5, 2 * trans_tot):
-            ascii_keep.add(w)
+    # Domain policy: transliterate all English/Latin tokens phonetically as Franco into Arabic.
+    ascii_keep: set[str] = set()
+    ascii_ratio: dict[str, float] = {}
     del by_franco, total_ascii
     gc.collect()
 
@@ -604,6 +614,7 @@ def train_statistical_lm(
         bigrams=bigrams,
         trigrams=trigrams,
         unk_logp=unk_logp,
+        ascii_ratio=ascii_ratio,
     )
 
     if tune_path is not None and tune_path.exists():
@@ -613,9 +624,9 @@ def train_statistical_lm(
                 for r in csv.DictReader(tf, delimiter="\t")
             ]
         best_cer = 1e9
-        best_cfg = (0.35, 0.5)
-        for lam_lm in (0.0, 0.05, 0.12, 0.25, 0.40):
-            for lam_m in (0.0, 0.5, 1.0):
+        best_cfg = (0.20, 0.0)
+        for lam_lm in (0.05, 0.12, 0.20, 0.30):
+            for lam_m in (-0.5, 0.0, 0.5):
                 model.lambda_lm = lam_lm
                 model.lambda_merge = lam_m
                 res = evaluate_predictions(tune_pairs, lambda s: model.predict(s, mode="viterbi_lm"))
