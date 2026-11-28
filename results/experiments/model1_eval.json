@@ -1,0 +1,938 @@
+{
+  "baseline_v1": {
+    "model": "baseline_v1",
+    "dev_eval_10k_seconds": 7.27,
+    "dev_eval_10k": {
+      "all": {
+        "pairs": 10000,
+        "CER": 0.161806,
+        "WER": 0.489042,
+        "exact_match": 0.0182
+      },
+      "1-5": {
+        "pairs": 836,
+        "CER": 0.174314,
+        "WER": 0.46134,
+        "exact_match": 0.169856
+      },
+      "6-15": {
+        "pairs": 3450,
+        "CER": 0.165072,
+        "WER": 0.481167,
+        "exact_match": 0.010435
+      },
+      "16+": {
+        "pairs": 5714,
+        "CER": 0.160664,
+        "WER": 0.491741,
+        "exact_match": 0.0007
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.158998,
+        "orthography_norm_CER": 0.156002,
+        "latin_leftover_words": 5983,
+        "latin_leftover_rate": 0.032396,
+        "digit_mismatch_sentences": 83
+      },
+      "sample_errors": [
+        {
+          "ID": "137220",
+          "Franco": "Ana mesh motaba3a el 2addiya bel tafseel, bas sam3et en el atba2 dol kanu by7awolu ya3molu elly yegdarou 3aleh fe thoroof sa3ba.",
+          "Reference": "أنا مش متابعة القضية بالتفصيل، بس سمعت إن الأطباء دول كانوا بيحاولوا يعملوا اللي يقدروا عليه في ظروف صعبة.",
+          "Prediction": "أنا مش متابعة القضية بالتفصيل، بس سمعت إن الأطباء دل كنا بيحول يعمل اللي يجدر أعلاه ف ثروف صعبة.",
+          "char_errors": 15
+        },
+        {
+          "ID": "353842",
+          "Franco": "3olama' kteer bey2oolo en el-tw7od momken ykoon nata2'a 3'wamet gena2eya w tahfeezat bey'eya, w da momken ye7sal abl el-wlada w fe bdayet el-tofola.",
+          "Reference": "علماء كتير بيقولوا إن التوحد ممكن يكون نتيجة عوامل جينية وتحفيزات بيئية، وده ممكن يحصل قبل الولادة وفي بداية الطفولة.",
+          "Prediction": "علما' كتير بيقول إن التوحد ممكن يكون ناتق' ع'وامت جنائية و تهفيزات بي'ية، ودا ممكن يحصل أبل الولادة و ف بدايات ال-طفلة.",
+          "char_errors": 23
+        },
+        {
+          "ID": "200540",
+          "Franco": "- W ento tayebeen ya habibty, w rabena yet2abal menna game3an.",
+          "Reference": "- وانتوا طيبين يا حبيبتي، وربنا يتقبل مننا جميعاً.",
+          "Prediction": "- و انت طيبين يا هببتي، وربنا يتقبل مننا جمعن.",
+          "char_errors": 8
+        },
+        {
+          "ID": "226071",
+          "Franco": "warka 3aml afkar Ansh6a ryaDa llsaf eltany mbahra 2nd Halloween nsh6a ryaDa mgaan2a msly.",
+          "Reference": "ورقة عمل أفكار أنشطة رياضيات للصف التاني مبهرة 2nd Halloween نشاط رياضيات مجاني مسلي.",
+          "Prediction": "وركة عمل أفكار أنه6أ رياضة للأسف التاني مبهرة 2nd هالوين نه6أ رياضة مجانقة مسلي.",
+          "char_errors": 26
+        },
+        {
+          "ID": "449837",
+          "Franco": "Ana b5er, w bsh3'km ttaba3o el7al2a elly gaya mn \"wa7ed mn elnas\", ht3'rad yom elgom3a elgaya elsa3a 10 bellyl 3ala 2a2anat el7aya. Matnsosh ttaba3o Bawabat elgomhoria On Line 3ala Google News 3ashan t3rafo kol gdyd.",
+          "Reference": "أنا بخير، وبشجعكم تتابعوا الحلقة اللي جاية من \"واحد من الناس\"، هتتعرض يوم الجمعة الجاية الساعة 10 بالليل على قناة الحياة. متنسوش تتابعوا بوابة الجمهورية أون لاين على جوجل نيوز عشان تعرفوا كل جديد.",
+          "Prediction": "أنا بخر، و بشع'كم تتابع الحلقة اللي جاية من \"واحد من الناس\"، هتع'رد أيام الجمعة الجاية الساعة 10 بالليل علة قاقانات الحياة. متنساش تتابع بوابات الجمهرiة on line علة جوجل News عشان تعرف كل جديد.",
+          "char_errors": 37
+        },
+        {
+          "ID": "156010",
+          "Franco": "3alam elwelaayat elmet7eda howa elthalth a2dem elma3'yar elwatany fel3alam - 2'adam men 3alam el2e7'telal elbritany aw el3alam thalathy el2alwan elfaransawy.",
+          "Reference": "علم الولايات المتحدة هو ثالث أقدم المعايير الوطنية في العالم - أقدم من علم الاتحاد البريطاني أو العلم ثلاثي الألوان الفرنسي.",
+          "Prediction": "عالم الولايات المتحدة هو الثالث أقدم المع'يار الوطني فلعالم - ق'دم من عالم القح'تلال البرطاني أو العالم ثلاثي القلوان الفرنساوي.",
+          "char_errors": 22
+        },
+        {
+          "ID": "516566",
+          "Franco": "- Bey2ol en el montakhab el magreby gawy w motatawor, w la3boo matayart keteer ta7t keyada el modareb Hussein Amouta, w kaman fawezow ma3ah bebotola afreeka lilmohaleen. W fel betola de, sagaloh awda3 keteer w magash feehom gon.",
+          "Reference": "- بيقول إن المنتخب المغربي قوي ومتطور، ولعبوا مباريات كتير تحت قيادة المدرب حسين عموتة، وكمان فازوا معاه ببطولة أفريقيا للمحليين. وفي البطولة دي، سجلوا أهداف كتير ومجاش فيهم جون.",
+          "Prediction": "- بيقال إن المنتخب ال مجربي جوي و متطور، ولعبوا ماتيارت كتير تحت أكيد المدرب هاصن أمتة، وكمان فوزو معاه ببتلة أفريكا للمهلين. و فل بتلة de، سجاله أوضاع كتير وماجاش فيهم جن.",
+          "char_errors": 41
+        },
+        {
+          "ID": "505747",
+          "Franco": "bema enhom by3melo el tawjeeh, mozwed el khdema beyb2a 3ando ma3refa kamla be kol el mawak3 elly betezorha (tar5 el tasef beta3k).",
+          "Reference": "بما إنهم بيعملوا التوجيه، مزود الخدمة بيبقى عنده معرفة كاملة بكل المواقع اللي بتزورها (تاريخ التصفح بتاعك).",
+          "Prediction": "بما إنهم بيعمل التوجيه، مزود ال خدمة بيبقا عند معرفة كاملة بكل ال موكع اللي بتزرها (ترخ ال تصف بتاعك).",
+          "char_errors": 13
+        },
+        {
+          "ID": "468295",
+          "Franco": "Kaaman, ba3d el makmelat momken tehtawy 3ala mawad mamnoo3a momken te2ody lel esteb3ad men el monefasat.",
+          "Reference": "كمان، بعض المكملات ممكن تحتوي على مواد ممنوعة ممكن تؤدي إلى الاستبعاد من المنافسات.",
+          "Prediction": "كمان، بعد المكملات ممكن تهتوي علة مواد ممنوعة ممكن تؤدي ل استبعاد من ال منافسات.",
+          "char_errors": 8
+        },
+        {
+          "ID": "480120",
+          "Franco": "Elnaharda yom mesh 3ady, yom 26 Yooley 2016, w lesh sam3 khabar hayel men 3ala el-television.",
+          "Reference": "النهارده يوم مش عادي، يوم 26 يوليه 2016، ولسه سامع خبر هايل من على التلفزيون.",
+          "Prediction": "النهاردة أيام مش عادي، أيام 26 يولي 2016, و الشاشة سامع خبر هايل من علة ال-Television.",
+          "char_errors": 25
+        }
+      ]
+    },
+    "verified_195": {
+      "all": {
+        "pairs": 195,
+        "CER": 0.026128,
+        "WER": 0.103302,
+        "exact_match": 0.625641
+      },
+      "1-5": {
+        "pairs": 84,
+        "CER": 0.032914,
+        "WER": 0.091772,
+        "exact_match": 0.72619
+      },
+      "6-15": {
+        "pairs": 103,
+        "CER": 0.024756,
+        "WER": 0.109905,
+        "exact_match": 0.572816
+      },
+      "16+": {
+        "pairs": 8,
+        "CER": 0.017054,
+        "WER": 0.09375,
+        "exact_match": 0.25
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.024228,
+        "orthography_norm_CER": 0.02407,
+        "latin_leftover_words": 4,
+        "latin_leftover_rate": 0.003384,
+        "digit_mismatch_sentences": 0
+      },
+      "sample_errors": [
+        {
+          "ID": "279717",
+          "Franco": "w .org... zy ma a7'na ben3mel!\n\netla3 men beetak! dah talab wmtaleb lesabab.",
+          "Reference": "و .org... زي ما احنا بنعمل! اطلع من بيتك! ده طلب ومطلب لسبب.",
+          "Prediction": "و .org... زي ما أح'نا بنعمل! اطلع من بيتك! ده طلب ومتلب لسبب.",
+          "char_errors": 3
+        },
+        {
+          "ID": "59032",
+          "Franco": "- 5eer ya setty, 2ooly.",
+          "Reference": "- خير يا ستي، قولي.",
+          "Prediction": "- خير ياستي، قولي.",
+          "char_errors": 1
+        },
+        {
+          "ID": "338941",
+          "Franco": "- 5al3 elsen: law elsen mtdarr bshkl kbeer,",
+          "Reference": "- خلع السِنّ: لو السِنّ متضرر بشكل كبير،",
+          "Prediction": "- خلع السن: لو السن متضرر بشكل كبير،",
+          "char_errors": 4
+        },
+        {
+          "ID": "432004",
+          "Franco": "Ana sa3eed bel5abar dah,",
+          "Reference": "أنا سعيد بالخبر ده،",
+          "Prediction": "أنا صعيد بالخبر ده،",
+          "char_errors": 1
+        },
+        {
+          "ID": "267049",
+          "Franco": "7sb eltaqdeerat elawwlya.",
+          "Reference": "حسب التقديرات الأولية.",
+          "Prediction": "حسب التقديرات الولية.",
+          "char_errors": 1
+        }
+      ]
+    },
+    "pdf_examples": [
+      {
+        "Franco": "ana 3ayz aroo7 el gam3a",
+        "Expected": "أنا عايز أروح الجامعة",
+        "Prediction": "أنا عايز أروح الجامعة"
+      },
+      {
+        "Franco": "enta 3amel eh?",
+        "Expected": "أنت عامل إيه؟",
+        "Prediction": "انت عامل eh؟"
+      },
+      {
+        "Franco": "ana mesh fahm el mawdoo3",
+        "Expected": "أنا مش فاهم الموضوع",
+        "Prediction": "أنا مش فهم الموضوع"
+      },
+      {
+        "Franco": "momken tesa3edny?",
+        "Expected": "ممكن تساعدني؟",
+        "Prediction": "ممكن تساعدني؟"
+      }
+    ],
+    "dev_v1_61k": {
+      "all": {
+        "pairs": 61828,
+        "CER": 0.027628,
+        "WER": 0.11214,
+        "exact_match": 0.616387
+      },
+      "1-5": {
+        "pairs": 32080,
+        "CER": 0.029692,
+        "WER": 0.114715,
+        "exact_match": 0.683323
+      },
+      "6-15": {
+        "pairs": 28377,
+        "CER": 0.025859,
+        "WER": 0.109895,
+        "exact_match": 0.555697
+      },
+      "16+": {
+        "pairs": 1371,
+        "CER": 0.032507,
+        "WER": 0.118607,
+        "exact_match": 0.306346
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.025821,
+        "orthography_norm_CER": 0.025404,
+        "latin_leftover_words": 941,
+        "latin_leftover_rate": 0.002696,
+        "digit_mismatch_sentences": 62
+      }
+    }
+  },
+  "stat_word_unigram": {
+    "model": "stat_word_unigram",
+    "dev_eval_10k_seconds": 6.35,
+    "dev_eval_10k": {
+      "all": {
+        "pairs": 10000,
+        "CER": 0.157328,
+        "WER": 0.299439,
+        "exact_match": 0.0606
+      },
+      "1-5": {
+        "pairs": 836,
+        "CER": 0.166032,
+        "WER": 0.281894,
+        "exact_match": 0.37201
+      },
+      "6-15": {
+        "pairs": 3450,
+        "CER": 0.164807,
+        "WER": 0.29551,
+        "exact_match": 0.075072
+      },
+      "16+": {
+        "pairs": 5714,
+        "CER": 0.155183,
+        "WER": 0.300874,
+        "exact_match": 0.0063
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.154798,
+        "orthography_norm_CER": 0.153765,
+        "latin_leftover_words": 12825,
+        "latin_leftover_rate": 0.073299,
+        "digit_mismatch_sentences": 27
+      },
+      "sample_errors": [
+        {
+          "ID": "137220",
+          "Franco": "Ana mesh motaba3a el 2addiya bel tafseel, bas sam3et en el atba2 dol kanu by7awolu ya3molu elly yegdarou 3aleh fe thoroof sa3ba.",
+          "Reference": "أنا مش متابعة القضية بالتفصيل، بس سمعت إن الأطباء دول كانوا بيحاولوا يعملوا اللي يقدروا عليه في ظروف صعبة.",
+          "Prediction": "أنا مش متابعة القضية بالتفصيل، بس سمعت إن الأطباء دول كانوا by7awolu يعملوا اللي يقدروا عليه في ظروف صعبة.",
+          "char_errors": 8
+        },
+        {
+          "ID": "353842",
+          "Franco": "3olama' kteer bey2oolo en el-tw7od momken ykoon nata2'a 3'wamet gena2eya w tahfeezat bey'eya, w da momken ye7sal abl el-wlada w fe bdayet el-tofola.",
+          "Reference": "علماء كتير بيقولوا إن التوحد ممكن يكون نتيجة عوامل جينية وتحفيزات بيئية، وده ممكن يحصل قبل الولادة وفي بداية الطفولة.",
+          "Prediction": "علماء' كتير بيقولوا إن التوحد ممكن يكون نتيجة 3'wamet جنائية و تحفيزات bey'eya، ودا ممكن يحصل أبل الولادة وفي بدء الطفولة.",
+          "char_errors": 24
+        },
+        {
+          "ID": "200540",
+          "Franco": "- W ento tayebeen ya habibty, w rabena yet2abal menna game3an.",
+          "Reference": "- وانتوا طيبين يا حبيبتي، وربنا يتقبل مننا جميعاً.",
+          "Prediction": "- وانتوا طيبين يا habibty، وربنا يتقبل مننا جميعا.",
+          "char_errors": 8
+        },
+        {
+          "ID": "226071",
+          "Franco": "warka 3aml afkar Ansh6a ryaDa llsaf eltany mbahra 2nd Halloween nsh6a ryaDa mgaan2a msly.",
+          "Reference": "ورقة عمل أفكار أنشطة رياضيات للصف التاني مبهرة 2nd Halloween نشاط رياضيات مجاني مسلي.",
+          "Prediction": "واركا عمل أفكار أنشطة رياضة للأسف التاني مبهرة 2nd هالوين نشطة رياضة mgaan2a مسلي.",
+          "char_errors": 28
+        },
+        {
+          "ID": "449837",
+          "Franco": "Ana b5er, w bsh3'km ttaba3o el7al2a elly gaya mn \"wa7ed mn elnas\", ht3'rad yom elgom3a elgaya elsa3a 10 bellyl 3ala 2a2anat el7aya. Matnsosh ttaba3o Bawabat elgomhoria On Line 3ala Google News 3ashan t3rafo kol gdyd.",
+          "Reference": "أنا بخير، وبشجعكم تتابعوا الحلقة اللي جاية من \"واحد من الناس\"، هتتعرض يوم الجمعة الجاية الساعة 10 بالليل على قناة الحياة. متنسوش تتابعوا بوابة الجمهورية أون لاين على جوجل نيوز عشان تعرفوا كل جديد.",
+          "Prediction": "أنا بخير، و bsh3'km تتابعوا الحلقة الجاية من \"واحد من الناس\"، هتتعرض يوم الجمعة الجاية الساعة 10 بالليل على قنوات الحياة. متنسوش تتابعوا بوابات الجمهورية أونلاين على جوجل News عشان تعرفوا كل جديد.",
+          "char_errors": 20
+        },
+        {
+          "ID": "156010",
+          "Franco": "3alam elwelaayat elmet7eda howa elthalth a2dem elma3'yar elwatany fel3alam - 2'adam men 3alam el2e7'telal elbritany aw el3alam thalathy el2alwan elfaransawy.",
+          "Reference": "علم الولايات المتحدة هو ثالث أقدم المعايير الوطنية في العالم - أقدم من علم الاتحاد البريطاني أو العلم ثلاثي الألوان الفرنسي.",
+          "Prediction": "عالم الولايات المتحدة هو الثالث أقدم المعايير الوطني في العالم - قدم من عالم el2e7'telal البريطاني أو العالم ثلاثي el2alwan الفرنسي.",
+          "char_errors": 26
+        },
+        {
+          "ID": "516566",
+          "Franco": "- Bey2ol en el montakhab el magreby gawy w motatawor, w la3boo matayart keteer ta7t keyada el modareb Hussein Amouta, w kaman fawezow ma3ah bebotola afreeka lilmohaleen. W fel betola de, sagaloh awda3 keteer w magash feehom gon.",
+          "Reference": "- بيقول إن المنتخب المغربي قوي ومتطور، ولعبوا مباريات كتير تحت قيادة المدرب حسين عموتة، وكمان فازوا معاه ببطولة أفريقيا للمحليين. وفي البطولة دي، سجلوا أهداف كتير ومجاش فيهم جون.",
+          "Prediction": "- بيقول إن المنتخب ال مغربي جوي متطور، ولعبوا matayart كتير تحت keyada المدرب حسين Amouta، وكمان فازوا معاه ببطولة أفريقيا lilmohaleen. و في أول بطولة دي، sagaloh أوضاع كتير مجاش فيهم جون.",
+          "char_errors": 49
+        },
+        {
+          "ID": "505747",
+          "Franco": "bema enhom by3melo el tawjeeh, mozwed el khdema beyb2a 3ando ma3refa kamla be kol el mawak3 elly betezorha (tar5 el tasef beta3k).",
+          "Reference": "بما إنهم بيعملوا التوجيه، مزود الخدمة بيبقى عنده معرفة كاملة بكل المواقع اللي بتزورها (تاريخ التصفح بتاعك).",
+          "Prediction": "بما إنهم بيعملوا توجيه، مزود الخدمة بيبقى عنده معرفة كاملة بكل ال مواقع اللي بتزورها (تاريخ ال تصفح بتاعك).",
+          "char_errors": 4
+        },
+        {
+          "ID": "468295",
+          "Franco": "Kaaman, ba3d el makmelat momken tehtawy 3ala mawad mamnoo3a momken te2ody lel esteb3ad men el monefasat.",
+          "Reference": "كمان، بعض المكملات ممكن تحتوي على مواد ممنوعة ممكن تؤدي إلى الاستبعاد من المنافسات.",
+          "Prediction": "كمان، بعد المكملات ممكن تحتوي على مواد ممنوعة ممكن تؤدي للاستبعاد من ال منافسة.",
+          "char_errors": 8
+        },
+        {
+          "ID": "480120",
+          "Franco": "Elnaharda yom mesh 3ady, yom 26 Yooley 2016, w lesh sam3 khabar hayel men 3ala el-television.",
+          "Reference": "النهارده يوم مش عادي، يوم 26 يوليه 2016، ولسه سامع خبر هايل من على التلفزيون.",
+          "Prediction": "النهاردة مش عادي، يوم 26 يوليو 2016, و lesh سامع خبر هايل من على-تلفزيون.",
+          "char_errors": 15
+        }
+      ]
+    },
+    "verified_195": {
+      "all": {
+        "pairs": 195,
+        "CER": 0.065717,
+        "WER": 0.142252,
+        "exact_match": 0.538462
+      },
+      "1-5": {
+        "pairs": 84,
+        "CER": 0.063435,
+        "WER": 0.101266,
+        "exact_match": 0.714286
+      },
+      "6-15": {
+        "pairs": 103,
+        "CER": 0.072268,
+        "WER": 0.16825,
+        "exact_match": 0.417476
+      },
+      "16+": {
+        "pairs": 8,
+        "CER": 0.031008,
+        "WER": 0.09375,
+        "exact_match": 0.25
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.064291,
+        "orthography_norm_CER": 0.063975,
+        "latin_leftover_words": 25,
+        "latin_leftover_rate": 0.021664,
+        "digit_mismatch_sentences": 1
+      },
+      "sample_errors": [
+        {
+          "ID": "279717",
+          "Franco": "w .org... zy ma a7'na ben3mel!\n\netla3 men beetak! dah talab wmtaleb lesabab.",
+          "Reference": "و .org... زي ما احنا بنعمل! اطلع من بيتك! ده طلب ومطلب لسبب.",
+          "Prediction": "و .أورج... زي ما a7'na بنعمل! اطلع من بيتك! ده طلب wmtaleb لسبب.",
+          "char_errors": 16
+        },
+        {
+          "ID": "19273",
+          "Franco": "Wel etegah dah howa: el makateb el wa2fa.",
+          "Reference": "والاتجاه ده هو: المكاتب الواقفة.",
+          "Prediction": "والاتجاه ده: المكاتب الواقفة.",
+          "char_errors": 3
+        },
+        {
+          "ID": "59032",
+          "Franco": "- 5eer ya setty, 2ooly.",
+          "Reference": "- خير يا ستي، قولي.",
+          "Prediction": "- خير ستي، قولي.",
+          "char_errors": 3
+        },
+        {
+          "ID": "395971",
+          "Franco": "baftekker ayam ma kont saghyara,",
+          "Reference": "بفتكر أيام ما كنت صغيرة،",
+          "Prediction": "بفتكر أيام ماكنت صغيرة،",
+          "char_errors": 1
+        },
+        {
+          "ID": "338941",
+          "Franco": "- 5al3 elsen: law elsen mtdarr bshkl kbeer,",
+          "Reference": "- خلع السِنّ: لو السِنّ متضرر بشكل كبير،",
+          "Prediction": "- خلع السن: لو السن متضرر بشكل كبير،",
+          "char_errors": 4
+        }
+      ]
+    },
+    "pdf_examples": [
+      {
+        "Franco": "ana 3ayz aroo7 el gam3a",
+        "Expected": "أنا عايز أروح الجامعة",
+        "Prediction": "أنا عايز أروح الجامعة"
+      },
+      {
+        "Franco": "enta 3amel eh?",
+        "Expected": "أنت عامل إيه؟",
+        "Prediction": "انت عامل إيه؟"
+      },
+      {
+        "Franco": "ana mesh fahm el mawdoo3",
+        "Expected": "أنا مش فاهم الموضوع",
+        "Prediction": "أنا مش فهم الموضوع"
+      },
+      {
+        "Franco": "momken tesa3edny?",
+        "Expected": "ممكن تساعدني؟",
+        "Prediction": "ممكن تساعدني؟"
+      }
+    ],
+    "dev_v1_61k": {
+      "all": {
+        "pairs": 61828,
+        "CER": 0.06269,
+        "WER": 0.141863,
+        "exact_match": 0.523792
+      },
+      "1-5": {
+        "pairs": 32080,
+        "CER": 0.067265,
+        "WER": 0.140249,
+        "exact_match": 0.625062
+      },
+      "6-15": {
+        "pairs": 28377,
+        "CER": 0.05962,
+        "WER": 0.141244,
+        "exact_match": 0.427212
+      },
+      "16+": {
+        "pairs": 1371,
+        "CER": 0.065898,
+        "WER": 0.156097,
+        "exact_match": 0.153173
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.061047,
+        "orthography_norm_CER": 0.060693,
+        "latin_leftover_words": 7571,
+        "latin_leftover_rate": 0.022245,
+        "digit_mismatch_sentences": 72
+      }
+    }
+  },
+  "stat_char_ngram": {
+    "model": "stat_char_ngram",
+    "dev_eval_10k_seconds": 9.46,
+    "dev_eval_10k": {
+      "all": {
+        "pairs": 10000,
+        "CER": 0.143027,
+        "WER": 0.622494,
+        "exact_match": 0.0133
+      },
+      "1-5": {
+        "pairs": 836,
+        "CER": 0.142585,
+        "WER": 0.515142,
+        "exact_match": 0.135167
+      },
+      "6-15": {
+        "pairs": 3450,
+        "CER": 0.143134,
+        "WER": 0.5782,
+        "exact_match": 0.005797
+      },
+      "16+": {
+        "pairs": 5714,
+        "CER": 0.143009,
+        "WER": 0.636529,
+        "exact_match": 0.0
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.139118,
+        "orthography_norm_CER": 0.133969,
+        "latin_leftover_words": 0,
+        "latin_leftover_rate": 0.0,
+        "digit_mismatch_sentences": 37
+      },
+      "sample_errors": [
+        {
+          "ID": "137220",
+          "Franco": "Ana mesh motaba3a el 2addiya bel tafseel, bas sam3et en el atba2 dol kanu by7awolu ya3molu elly yegdarou 3aleh fe thoroof sa3ba.",
+          "Reference": "أنا مش متابعة القضية بالتفصيل، بس سمعت إن الأطباء دول كانوا بيحاولوا يعملوا اللي يقدروا عليه في ظروف صعبة.",
+          "Prediction": "أنة مش متابعة ال ققضية بال تفسيل، بس سمعت إن ال أطباء دول كانوا بيحاولوا يعملوا اللي يقدروا عله في ثوروف سعبة.",
+          "char_errors": 10
+        },
+        {
+          "ID": "353842",
+          "Franco": "3olama' kteer bey2oolo en el-tw7od momken ykoon nata2'a 3'wamet gena2eya w tahfeezat bey'eya, w da momken ye7sal abl el-wlada w fe bdayet el-tofola.",
+          "Reference": "علماء كتير بيقولوا إن التوحد ممكن يكون نتيجة عوامل جينية وتحفيزات بيئية، وده ممكن يحصل قبل الولادة وفي بداية الطفولة.",
+          "Prediction": "علمة' كتير بيقولوا إن ال-توحد ممكن يكون نتية عوامت جينئية و تحفزات بيئية، و دا ممكن يحصل قبل ال-ولادة و في بداية ال-تفولة.",
+          "char_errors": 14
+        },
+        {
+          "ID": "200540",
+          "Franco": "- W ento tayebeen ya habibty, w rabena yet2abal menna game3an.",
+          "Reference": "- وانتوا طيبين يا حبيبتي، وربنا يتقبل مننا جميعاً.",
+          "Prediction": "- و انتو طيبين يا هايبتي، و رابنا يتقبل منا جمين.",
+          "char_errors": 10
+        },
+        {
+          "ID": "226071",
+          "Franco": "warka 3aml afkar Ansh6a ryaDa llsaf eltany mbahra 2nd Halloween nsh6a ryaDa mgaan2a msly.",
+          "Reference": "ورقة عمل أفكار أنشطة رياضيات للصف التاني مبهرة 2nd Halloween نشاط رياضيات مجاني مسلي.",
+          "Prediction": "وركة عمل أفكار أنشطة ريادة للأسف التاني مبحرة إند هللوين نشطة ريادة مجاناء مسلي.",
+          "char_errors": 28
+        },
+        {
+          "ID": "449837",
+          "Franco": "Ana b5er, w bsh3'km ttaba3o el7al2a elly gaya mn \"wa7ed mn elnas\", ht3'rad yom elgom3a elgaya elsa3a 10 bellyl 3ala 2a2anat el7aya. Matnsosh ttaba3o Bawabat elgomhoria On Line 3ala Google News 3ashan t3rafo kol gdyd.",
+          "Reference": "أنا بخير، وبشجعكم تتابعوا الحلقة اللي جاية من \"واحد من الناس\"، هتتعرض يوم الجمعة الجاية الساعة 10 بالليل على قناة الحياة. متنسوش تتابعوا بوابة الجمهورية أون لاين على جوجل نيوز عشان تعرفوا كل جديد.",
+          "Prediction": "أنة بخر، و بشعكم تتبعوا الحلقة اللي جاية من \"وحد من الناس\"، هتترض يوم الجموعة الجاية الساعة 10 بالليل علة قنات الحية. متنسوش تتبعوا بوابات الجمهورية أون لاي علة جوجل نيوز ععشان تعرفوا كل جديد.",
+          "char_errors": 17
+        },
+        {
+          "ID": "156010",
+          "Franco": "3alam elwelaayat elmet7eda howa elthalth a2dem elma3'yar elwatany fel3alam - 2'adam men 3alam el2e7'telal elbritany aw el3alam thalathy el2alwan elfaransawy.",
+          "Reference": "علم الولايات المتحدة هو ثالث أقدم المعايير الوطنية في العالم - أقدم من علم الاتحاد البريطاني أو العلم ثلاثي الألوان الفرنسي.",
+          "Prediction": "علم الولايات المتحدة هوة الثالث أقدم المعيار الوطني فاعالم - قدم من علم الاختلال البريطاني أو العالم ثلاثي القلوان الفرنسوي.",
+          "char_errors": 16
+        },
+        {
+          "ID": "516566",
+          "Franco": "- Bey2ol en el montakhab el magreby gawy w motatawor, w la3boo matayart keteer ta7t keyada el modareb Hussein Amouta, w kaman fawezow ma3ah bebotola afreeka lilmohaleen. W fel betola de, sagaloh awda3 keteer w magash feehom gon.",
+          "Reference": "- بيقول إن المنتخب المغربي قوي ومتطور، ولعبوا مباريات كتير تحت قيادة المدرب حسين عموتة، وكمان فازوا معاه ببطولة أفريقيا للمحليين. وفي البطولة دي، سجلوا أهداف كتير ومجاش فيهم جون.",
+          "Prediction": "- بيقول إن ال منتخب ال مجربي جوي و متطور، و لعبوا متايرت كتير تحت كيادة ال مدرب حسين أمؤطا، و كمان فزو معاه ببطولة أفركة للمحلين. و فل بتولة دي، صجاله أوضع كتير و مجاقش فيهم جون.",
+          "char_errors": 38
+        },
+        {
+          "ID": "505747",
+          "Franco": "bema enhom by3melo el tawjeeh, mozwed el khdema beyb2a 3ando ma3refa kamla be kol el mawak3 elly betezorha (tar5 el tasef beta3k).",
+          "Reference": "بما إنهم بيعملوا التوجيه، مزود الخدمة بيبقى عنده معرفة كاملة بكل المواقع اللي بتزورها (تاريخ التصفح بتاعك).",
+          "Prediction": "بمة إنهم بيعملوا ال توجيه، مزود ال خدمة بيبقى عندو معرفة كاملة ب كل ال موقع اللي بتزورها (تاريخ ال تصف بتاعك).",
+          "char_errors": 9
+        },
+        {
+          "ID": "468295",
+          "Franco": "Kaaman, ba3d el makmelat momken tehtawy 3ala mawad mamnoo3a momken te2ody lel esteb3ad men el monefasat.",
+          "Reference": "كمان، بعض المكملات ممكن تحتوي على مواد ممنوعة ممكن تؤدي إلى الاستبعاد من المنافسات.",
+          "Prediction": "كامان، بعد ال مكملات ممكن تحتوي علة مواد ممنوعة ممكن تؤدي لل استبعاد من ال منافسات.",
+          "char_errors": 9
+        },
+        {
+          "ID": "480120",
+          "Franco": "Elnaharda yom mesh 3ady, yom 26 Yooley 2016, w lesh sam3 khabar hayel men 3ala el-television.",
+          "Reference": "النهارده يوم مش عادي، يوم 26 يوليه 2016، ولسه سامع خبر هايل من على التلفزيون.",
+          "Prediction": "النهاردة يوم مش عادي، يوم 26 يولي 2016, و لش سمع خبر هيل من علة ال-تلفزيون.",
+          "char_errors": 10
+        }
+      ]
+    },
+    "verified_195": {
+      "all": {
+        "pairs": 195,
+        "CER": 0.106255,
+        "WER": 0.529213,
+        "exact_match": 0.138462
+      },
+      "1-5": {
+        "pairs": 84,
+        "CER": 0.078396,
+        "WER": 0.351266,
+        "exact_match": 0.297619
+      },
+      "6-15": {
+        "pairs": 103,
+        "CER": 0.11903,
+        "WER": 0.602442,
+        "exact_match": 0.019417
+      },
+      "16+": {
+        "pairs": 8,
+        "CER": 0.099225,
+        "WER": 0.546875,
+        "exact_match": 0.0
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.101504,
+        "orthography_norm_CER": 0.093428,
+        "latin_leftover_words": 0,
+        "latin_leftover_rate": 0.0,
+        "digit_mismatch_sentences": 1
+      },
+      "sample_errors": [
+        {
+          "ID": "341485",
+          "Franco": "ya3ny, mantiq el 7ala el thabeta;",
+          "Reference": "يعني، منطق الحالة الثابتة؛",
+          "Prediction": "يعني، منطق ال حالة ال ثبطة؛",
+          "char_errors": 4
+        },
+        {
+          "ID": "145972",
+          "Franco": "mo3zam el-nas bet2dr tetkalem feeh.",
+          "Reference": "معظم الناس بتقدر تتكلم فيه.",
+          "Prediction": "معظم ال-ناس بتقدر تتكلم فيه.",
+          "char_errors": 1
+        },
+        {
+          "ID": "279717",
+          "Franco": "w .org... zy ma a7'na ben3mel!\n\netla3 men beetak! dah talab wmtaleb lesabab.",
+          "Reference": "و .org... زي ما احنا بنعمل! اطلع من بيتك! ده طلب ومطلب لسبب.",
+          "Prediction": "و .أورج... زي ما أثنا بنعمل! اتلع من بيتك! دة طلب ومنتلب لصابب.",
+          "char_errors": 12
+        },
+        {
+          "ID": "19273",
+          "Franco": "Wel etegah dah howa: el makateb el wa2fa.",
+          "Reference": "والاتجاه ده هو: المكاتب الواقفة.",
+          "Prediction": "وال اتجاه دة هوة: ال مكاتب ال واقفة.",
+          "char_errors": 5
+        },
+        {
+          "ID": "501169",
+          "Franco": "taqareer el etesal, 16(2), 133-140.",
+          "Reference": "تقارير الاتصال، 16(2)، 133-140.",
+          "Prediction": "تقارير ال اتصال، 16(2)، 133-140.",
+          "char_errors": 1
+        }
+      ]
+    },
+    "pdf_examples": [
+      {
+        "Franco": "ana 3ayz aroo7 el gam3a",
+        "Expected": "أنا عايز أروح الجامعة",
+        "Prediction": "أنة عايز أروح ال جمعة"
+      },
+      {
+        "Franco": "enta 3amel eh?",
+        "Expected": "أنت عامل إيه؟",
+        "Prediction": "انتا عمل إيه؟"
+      },
+      {
+        "Franco": "ana mesh fahm el mawdoo3",
+        "Expected": "أنا مش فاهم الموضوع",
+        "Prediction": "أنة مش فهم ال موضوع"
+      },
+      {
+        "Franco": "momken tesa3edny?",
+        "Expected": "ممكن تساعدني؟",
+        "Prediction": "ممكن تساعدني؟"
+      }
+    ],
+    "dev_v1_61k": {
+      "all": {
+        "pairs": 61828,
+        "CER": 0.100617,
+        "WER": 0.513973,
+        "exact_match": 0.111826
+      },
+      "1-5": {
+        "pairs": 32080,
+        "CER": 0.096055,
+        "WER": 0.448804,
+        "exact_match": 0.182107
+      },
+      "6-15": {
+        "pairs": 28377,
+        "CER": 0.101395,
+        "WER": 0.543986,
+        "exact_match": 0.037495
+      },
+      "16+": {
+        "pairs": 1371,
+        "CER": 0.117821,
+        "WER": 0.592235,
+        "exact_match": 0.005835
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.096802,
+        "orthography_norm_CER": 0.090371,
+        "latin_leftover_words": 0,
+        "latin_leftover_rate": 0.0,
+        "digit_mismatch_sentences": 123
+      }
+    }
+  },
+  "stat_viterbi_lm": {
+    "model": "stat_viterbi_lm",
+    "dev_eval_10k_seconds": 14.99,
+    "dev_eval_10k": {
+      "all": {
+        "pairs": 10000,
+        "CER": 0.084029,
+        "WER": 0.259828,
+        "exact_match": 0.0912
+      },
+      "1-5": {
+        "pairs": 836,
+        "CER": 0.0892,
+        "WER": 0.242268,
+        "exact_match": 0.442584
+      },
+      "6-15": {
+        "pairs": 3450,
+        "CER": 0.085533,
+        "WER": 0.252139,
+        "exact_match": 0.122029
+      },
+      "16+": {
+        "pairs": 5714,
+        "CER": 0.083517,
+        "WER": 0.262239,
+        "exact_match": 0.021176
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.081201,
+        "orthography_norm_CER": 0.079754,
+        "latin_leftover_words": 189,
+        "latin_leftover_rate": 0.001085,
+        "digit_mismatch_sentences": 37
+      },
+      "sample_errors": [
+        {
+          "ID": "353842",
+          "Franco": "3olama' kteer bey2oolo en el-tw7od momken ykoon nata2'a 3'wamet gena2eya w tahfeezat bey'eya, w da momken ye7sal abl el-wlada w fe bdayet el-tofola.",
+          "Reference": "علماء كتير بيقولوا إن التوحد ممكن يكون نتيجة عوامل جينية وتحفيزات بيئية، وده ممكن يحصل قبل الولادة وفي بداية الطفولة.",
+          "Prediction": "علماء' كتير بيقولوا إن التوحد ممكن يكون نتيجة عوامت جنائية و وتحفيزات بيئية، ودا ممكن يحصل أبل الولادة وفي بدء الطفولة.",
+          "char_errors": 12
+        },
+        {
+          "ID": "200540",
+          "Franco": "- W ento tayebeen ya habibty, w rabena yet2abal menna game3an.",
+          "Reference": "- وانتوا طيبين يا حبيبتي، وربنا يتقبل مننا جميعاً.",
+          "Prediction": "- وانتوا طيبين يا هايبتي، وربنا يتقبل مننا جميعا.",
+          "char_errors": 3
+        },
+        {
+          "ID": "226071",
+          "Franco": "warka 3aml afkar Ansh6a ryaDa llsaf eltany mbahra 2nd Halloween nsh6a ryaDa mgaan2a msly.",
+          "Reference": "ورقة عمل أفكار أنشطة رياضيات للصف التاني مبهرة 2nd Halloween نشاط رياضيات مجاني مسلي.",
+          "Prediction": "واركا عمل أفكار أنشطة رياضة للأسف التاني مبهرة إند هالوين نشطة رياضة مجاناء مسلي.",
+          "char_errors": 27
+        },
+        {
+          "ID": "449837",
+          "Franco": "Ana b5er, w bsh3'km ttaba3o el7al2a elly gaya mn \"wa7ed mn elnas\", ht3'rad yom elgom3a elgaya elsa3a 10 bellyl 3ala 2a2anat el7aya. Matnsosh ttaba3o Bawabat elgomhoria On Line 3ala Google News 3ashan t3rafo kol gdyd.",
+          "Reference": "أنا بخير، وبشجعكم تتابعوا الحلقة اللي جاية من \"واحد من الناس\"، هتتعرض يوم الجمعة الجاية الساعة 10 بالليل على قناة الحياة. متنسوش تتابعوا بوابة الجمهورية أون لاين على جوجل نيوز عشان تعرفوا كل جديد.",
+          "Prediction": "أنا بخير، و بشعكم تتابعوا الحلقة الجاية من \"واحد من الناس\"، هتتعرض يوم الجمعة الجاية الساعة 10 بالليل على قنوات الحياة. متنسوش تتابعوا بوابات الجمهورية أون لاين على جوجل news عشان تعرفوا كل جديد.",
+          "char_errors": 13
+        },
+        {
+          "ID": "156010",
+          "Franco": "3alam elwelaayat elmet7eda howa elthalth a2dem elma3'yar elwatany fel3alam - 2'adam men 3alam el2e7'telal elbritany aw el3alam thalathy el2alwan elfaransawy.",
+          "Reference": "علم الولايات المتحدة هو ثالث أقدم المعايير الوطنية في العالم - أقدم من علم الاتحاد البريطاني أو العلم ثلاثي الألوان الفرنسي.",
+          "Prediction": "العالم الولايات المتحدة هو الثالث أقدم المعايير الوطني في العالم - قدم من العالم الاختلال البريطاني أو العالم ثلاثي القلوان الفرنسي.",
+          "char_errors": 15
+        },
+        {
+          "ID": "516566",
+          "Franco": "- Bey2ol en el montakhab el magreby gawy w motatawor, w la3boo matayart keteer ta7t keyada el modareb Hussein Amouta, w kaman fawezow ma3ah bebotola afreeka lilmohaleen. W fel betola de, sagaloh awda3 keteer w magash feehom gon.",
+          "Reference": "- بيقول إن المنتخب المغربي قوي ومتطور، ولعبوا مباريات كتير تحت قيادة المدرب حسين عموتة، وكمان فازوا معاه ببطولة أفريقيا للمحليين. وفي البطولة دي، سجلوا أهداف كتير ومجاش فيهم جون.",
+          "Prediction": "- بيقول إن المنتخب ال مغربي جوي متطور، ولعبوا متايرت كتير تحت كيادة المدرب حسين أمؤطا، وكمان فازوا معاه ببطولة أفريقيا للمحلين. و في أول البطولة دي، صجاله أوضاع كتير ماجاش فيهم جون.",
+          "char_errors": 26
+        },
+        {
+          "ID": "505747",
+          "Franco": "bema enhom by3melo el tawjeeh, mozwed el khdema beyb2a 3ando ma3refa kamla be kol el mawak3 elly betezorha (tar5 el tasef beta3k).",
+          "Reference": "بما إنهم بيعملوا التوجيه، مزود الخدمة بيبقى عنده معرفة كاملة بكل المواقع اللي بتزورها (تاريخ التصفح بتاعك).",
+          "Prediction": "بما إنهم بيعملوا توجيه، مزود الخدمة بيبقى عنده معرفة كاملة ب كل مواقع اللي بتزورها (تاريخ ال تصفح بتاعك).",
+          "char_errors": 6
+        },
+        {
+          "ID": "468295",
+          "Franco": "Kaaman, ba3d el makmelat momken tehtawy 3ala mawad mamnoo3a momken te2ody lel esteb3ad men el monefasat.",
+          "Reference": "كمان، بعض المكملات ممكن تحتوي على مواد ممنوعة ممكن تؤدي إلى الاستبعاد من المنافسات.",
+          "Prediction": "كمان، بعض المكملات ممكن تحتوي على مواد ممنوعة ممكن تؤدي للاستبعاد من ال منافسة.",
+          "char_errors": 7
+        },
+        {
+          "ID": "480120",
+          "Franco": "Elnaharda yom mesh 3ady, yom 26 Yooley 2016, w lesh sam3 khabar hayel men 3ala el-television.",
+          "Reference": "النهارده يوم مش عادي، يوم 26 يوليه 2016، ولسه سامع خبر هايل من على التلفزيون.",
+          "Prediction": "النهاردة يوم مش عادي، يوم 26 يوليو 2016, و لش سامع خبر هايل من على-تلفزيون.",
+          "char_errors": 9
+        },
+        {
+          "ID": "131825",
+          "Franco": "El khadem kan beygeeb el mayya el sakhnah le7ad el awda bas sett el beet heya elly kant bet3mel taqosed e3dad el shay.",
+          "Reference": "الخادم كان بيجيب المية السخنة لغاية الاوضة بس ست البيت هي اللي كانت بتعمل طقوس اعداد الشاي.",
+          "Prediction": "الخادم كان بيجيب المية السخنه لحد الأوضة بس ست البيت هي اللي كانت بتعمل طقوس إعداد الشاي.",
+          "char_errors": 7
+        }
+      ]
+    },
+    "verified_195": {
+      "all": {
+        "pairs": 195,
+        "CER": 0.036263,
+        "WER": 0.105843,
+        "exact_match": 0.666667
+      },
+      "1-5": {
+        "pairs": 84,
+        "CER": 0.032316,
+        "WER": 0.072785,
+        "exact_match": 0.797619
+      },
+      "6-15": {
+        "pairs": 103,
+        "CER": 0.042761,
+        "WER": 0.131615,
+        "exact_match": 0.572816
+      },
+      "16+": {
+        "pairs": 8,
+        "CER": 0.006202,
+        "WER": 0.039062,
+        "exact_match": 0.5
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.034679,
+        "orthography_norm_CER": 0.034204,
+        "latin_leftover_words": 0,
+        "latin_leftover_rate": 0.0,
+        "digit_mismatch_sentences": 1
+      },
+      "sample_errors": [
+        {
+          "ID": "279717",
+          "Franco": "w .org... zy ma a7'na ben3mel!\n\netla3 men beetak! dah talab wmtaleb lesabab.",
+          "Reference": "و .org... زي ما احنا بنعمل! اطلع من بيتك! ده طلب ومطلب لسبب.",
+          "Prediction": "و .أورج... زي ما أثنا بنعمل! اطلع من بيتك! ده طلب ومنتلب لسبب.",
+          "char_errors": 8
+        },
+        {
+          "ID": "19273",
+          "Franco": "Wel etegah dah howa: el makateb el wa2fa.",
+          "Reference": "والاتجاه ده هو: المكاتب الواقفة.",
+          "Prediction": "والاتجاه ده: المكاتب الواقفة.",
+          "char_errors": 3
+        },
+        {
+          "ID": "338941",
+          "Franco": "- 5al3 elsen: law elsen mtdarr bshkl kbeer,",
+          "Reference": "- خلع السِنّ: لو السِنّ متضرر بشكل كبير،",
+          "Prediction": "- خلع السن: لو السن متضرر بشكل كبير،",
+          "char_errors": 4
+        },
+        {
+          "ID": "128392",
+          "Franco": "3 yanayer 2022, el sa3a 11:23 el sob7,",
+          "Reference": "3 يناير 2022، الساعة 11:23 الصبح،",
+          "Prediction": "3 يناير 2022, الساعة 11:23 الصبح,",
+          "char_errors": 2
+        },
+        {
+          "ID": "57184",
+          "Franco": "Fee 3am 1967,",
+          "Reference": "في عام ١٩٦٧،",
+          "Prediction": "في عام 1967,",
+          "char_errors": 5
+        }
+      ]
+    },
+    "pdf_examples": [
+      {
+        "Franco": "ana 3ayz aroo7 el gam3a",
+        "Expected": "أنا عايز أروح الجامعة",
+        "Prediction": "أنا عايز أروح الجامعة"
+      },
+      {
+        "Franco": "enta 3amel eh?",
+        "Expected": "أنت عامل إيه؟",
+        "Prediction": "انت عامل إيه؟"
+      },
+      {
+        "Franco": "ana mesh fahm el mawdoo3",
+        "Expected": "أنا مش فاهم الموضوع",
+        "Prediction": "أنا مش فهم الموضوع"
+      },
+      {
+        "Franco": "momken tesa3edny?",
+        "Expected": "ممكن تساعدني؟",
+        "Prediction": "ممكن تساعدني؟"
+      }
+    ],
+    "dev_v1_61k": {
+      "all": {
+        "pairs": 61828,
+        "CER": 0.031628,
+        "WER": 0.102487,
+        "exact_match": 0.645306
+      },
+      "1-5": {
+        "pairs": 32080,
+        "CER": 0.032383,
+        "WER": 0.10523,
+        "exact_match": 0.709165
+      },
+      "6-15": {
+        "pairs": 28377,
+        "CER": 0.029823,
+        "WER": 0.099527,
+        "exact_match": 0.587659
+      },
+      "16+": {
+        "pairs": 1371,
+        "CER": 0.043758,
+        "WER": 0.114516,
+        "exact_match": 0.344274
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.030046,
+        "orthography_norm_CER": 0.029674,
+        "latin_leftover_words": 34,
+        "latin_leftover_rate": 9.9e-05,
+        "digit_mismatch_sentences": 119
+      }
+    }
+  }
+}

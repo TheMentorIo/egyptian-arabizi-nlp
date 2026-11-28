@@ -15,8 +15,8 @@ from clean_pairs import group, records, sound, word_groups
 
 OUT = PROJECT / "results/modeling"
 PAIRS = PROJECT / "results/pairs/provisional_pairs.csv"
-TOKENS = re.compile(r"[^\W_]+|[^\w\s]|_", re.UNICODE)
-WORD = re.compile(r"[^\W_]+\Z")
+TOKENS = re.compile(r"[a-zA-Z0-9]+(?:['\u2019][a-zA-Z0-9]+)*|[^\W_]+|[^\w\s]|_", re.UNICODE)
+WORD = re.compile(r"(?:[a-zA-Z0-9]+(?:['\u2019][a-zA-Z0-9]+)*|[^\W_]+)\Z", re.UNICODE)
 ARABIC = re.compile("[ء-ي]")
 LATIN = re.compile("[a-z]", re.I)
 MODES = ("word", "character", "combined")
@@ -146,16 +146,42 @@ def predictor(model, mode):
             word = token.group().casefold()
             end = token.end()
             if WORD.fullmatch(word):
-                if mode != "character" and i+1 < len(spans) and source[end:spans[i+1].start()].isspace():
-                    two = word + " " + spans[i+1].group().casefold()
-                    if two in words:
-                        parts.append(words[two])
-                        end = spans[i+1].end()
-                        i += 2
-                        continue
+                if mode != "character" and i+1 < len(spans):
+                    if source[end:spans[i+1].start()].isspace():
+                        two = word + " " + spans[i+1].group().casefold()
+                        if two in words:
+                            parts.append(words[two])
+                            end = spans[i+1].end()
+                            i += 2
+                            continue
+                    elif (
+                        i + 2 < len(spans)
+                        and spans[i+1].group() == "-"
+                        and source[end:spans[i+1].start()] == ""
+                        and source[spans[i+1].end():spans[i+2].start()] == ""
+                    ):
+                        two = word + " " + spans[i+2].group().casefold()
+                        if two in words:
+                            parts.append(words[two])
+                            end = spans[i+2].end()
+                            i += 3
+                            continue
                 parts.append(convert(word))
             else:
-                parts.append({",":"،","?":"؟",";":"؛"}.get(word,word))
+                if word == ",":
+                    prev_is_digit = (
+                        i > 0
+                        and spans[i-1].group()[-1:].isdigit()
+                        and source[spans[i-1].end():token.start()] == ""
+                    )
+                    next_is_digit = (
+                        i + 1 < len(spans)
+                        and spans[i+1].group()[:1].isdigit()
+                        and source[end:spans[i+1].start()] == ""
+                    )
+                    parts.append("," if (prev_is_digit or next_is_digit) else "،")
+                else:
+                    parts.append({"?":"؟",";":"؛"}.get(word,word))
             i += 1
         return "".join(parts)+source[end:]
     return predict

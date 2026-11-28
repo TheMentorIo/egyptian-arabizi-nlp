@@ -2,7 +2,7 @@ import random
 import unittest
 from collections import Counter
 
-from modeling.train import aligned_words, contains_heldout, distance, fit, new_spellings, predictor
+from modeling.train import TOKENS, aligned_words, contains_heldout, distance, fit, new_spellings, predictor
 
 
 class ModelingTests(unittest.TestCase):
@@ -37,3 +37,13 @@ class ModelingTests(unittest.TestCase):
         self.assertEqual(list(new_spellings(["bnt", "bnt"], "بنت بنت", {})), [("bnt", "بنت")])
         self.assertEqual(list(new_spellings(["bnt"], "بنت بنات", {})), [])
         self.assertEqual(list(new_spellings(["bnt"], "بنت", {"bnt":"بنت"})), [])
+
+    def test_hyphen_clitic_apostrophe_and_numeric_comma(self):
+        pairs = list(aligned_words("el-nas 50", "الناس 50"))
+        self.assertEqual(pairs, [("el nas", "الناس"), ("50", "50")])
+        model = fit({word: Counter({target: 4}) for word, target in pairs})
+        model["words"]["7'las"] = "خلاص"
+        pred = predictor(model, "combined")
+        self.assertEqual(pred("el-nas 50, 1,000"), "الناس 50, 1,000")
+        self.assertEqual(pred("el-nas, 7'las"), "الناس، خلاص")
+        self.assertIn("7'las", TOKENS.findall("zy ma 7'las"))

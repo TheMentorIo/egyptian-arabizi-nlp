@@ -1,0 +1,173 @@
+"""Unified evaluation suite and frozen unbiased dev split generator."""
+import argparse
+import csv
+import json
+import random
+import sys
+import time
+from pathlib import Path
+
+PROJECT = Path(__file__).resolve().parents[1]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+
+from modeling.metrics import PDF_EXAMPLES, evaluate_predictions
+from modeling.train import pair_partitions, predictor
+
+csv.field_size_limit(2**31 - 1)
+
+DEV_V2_FULL = PROJECT / "results/pairs_v2/dev.tsv"
+DEV_EVAL_10K = PROJECT / "results/pairs_v2/dev_eval_10k.tsv"
+DEV_TUNE_1K = PROJECT / "results/pairs_v2/dev_tune_1k.tsv"
+VERIFIED_PAIRS = PROJECT / "results/pairs/verified_pairs.csv"
+
+
+def ensure_frozen_dev_splits(seed: int = 261128) -> tuple[Path, Path]:
+    """Create disjoint frozen dev_eval_10k.tsv and dev_tune_1k.tsv atomically."""
+    if DEV_EVAL_10K.exists() and DEV_TUNE_1K.exists():
+        return DEV_EVAL_10K, DEV_TUNE_1K
+    if not DEV_V2_FULL.exists():
+        raise FileNotFoundError(f"Missing {DEV_V2_FULL}; run cleaning/clean_v2.py first.")
+
+    pool: list[list[str]] = []
+    with DEV_V2_FULL.open(encoding="utf-8", newline="") as f:
+        reader = csv.reader(f, delimiter="\t")
+        header = next(reader)
+        for row in reader:
+            if len(row) != 6:
+                continue
+            rid, franco, arabic, tier, sim_s, src = row
+            if tier == "1" and float(sim_s) >= 0.80 and len(franco) <= 300:
+                pool.append(row)
+
+    if len(pool) < 11000:
+        raise ValueError(f"Insufficient eligible dev rows ({len(pool)}) for 11k split.")
+
+    rng = random.Random(seed)
+    indices = list(range(len(pool)))
+    rng.shuffle(indices)
+    eval_rows = [pool[i] for i in indices[:10000]]
+    tune_rows = [pool[i] for i in indices[10000:11000]]
+
+    for path, rows in ((DEV_EVAL_10K, eval_rows), (DEV_TUNE_1K, tune_rows)):
+        tmp = path.with_suffix(".tsv.tmp")
+        with tmp.open("w", encoding="utf-8", newline="") as out:
+            w = csv.writer(out, delimiter="\t", lineterminator="\n")
+            w.writerow(header)
+            w.writerows(rows)
+        tmp.replace(path)
+    return DEV_EVAL_10K, DEV_TUNE_1K
+
+
+def load_tsv_pairs(path: Path) -> list[tuple[str, str, str]]:
+    pairs = []
+    with path.open(encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            pairs.append((row["ID"], row["Franco"], row["Egyptian"]))
+    return pairs
+
+
+def load_verified_pairs() -> list[tuple[str, str, str]]:
+    with VERIFIED_PAIRS.open(encoding="utf-8", newline="") as f:
+        return [(r["ID"], r["Franco"], r["Egyptian"]) for r in csv.DictReader(f)]
+
+
+def load_predictor(model_name: str):
+    if model_name == "baseline_v1":
+        base_path = PROJECT / "results/modeling/baseline.json"
+        model = json.loads(base_path.read_text(encoding="utf-8"))
+        extra_path = PROJECT / "results/modeling/raw_vocabulary.json"
+        if extra_path.exists():
+            extra = json.loads(extra_path.read_text(encoding="utf-8"))
+            if extra.get("selected"):
+                model["words"].update(extra["words"])
+        return predictor(model, model["selected"])
+
+    if model_name in ("stat_word_unigram", "stat_char_ngram", "stat_viterbi_lm"):
+        from modeling.models.statistical_lm import StatisticalLMTransliterator
+
+        mode_map = {
+            "stat_word_unigram": "word_unigram",
+            "stat_char_ngram": "char_ngram",
+            "stat_viterbi_lm": "viterbi_lm",
+        }
+        model = StatisticalLMTransliterator.load(
+            PROJECT / "results/models/statistical_lm.pkl.gz"
+        )
+        return lambda text: model.predict(text, mode=mode_map[model_name])
+
+    raise ValueError(f"Unknown model name: {model_name}")
+
+
+def evaluate_model(model_name: str, include_dev_v1: bool = False) -> dict:
+    ensure_frozen_dev_splits()
+    predict_fn = load_predictor(model_name)
+
+    t0 = time.monotonic()
+    dev_v2_pairs = load_tsv_pairs(DEV_EVAL_10K)
+    dev_v2_res = evaluate_predictions(dev_v2_pairs, predict_fn, collect_examples=10)
+    elapsed_10k = round(time.monotonic() - t0, 2)
+
+    verified_res = evaluate_predictions(load_verified_pairs(), predict_fn, collect_examples=5)
+
+    pdf_results = []
+    for src, ref in PDF_EXAMPLES:
+        pred = predict_fn(src)
+        pdf_results.append({"Franco": src, "Expected": ref, "Prediction": pred})
+
+    report = {
+        "model": model_name,
+        "dev_eval_10k_seconds": elapsed_10k,
+        "dev_eval_10k": dev_v2_res,
+        "verified_195": verified_res,
+        "pdf_examples": pdf_results,
+    }
+    if include_dev_v1:
+        dev_v1_pairs = [
+            (r["ID"], r["Franco"], r["Egyptian"])
+            for part, r in pair_partitions()
+            if part == "development"
+        ]
+        report["dev_v1_61k"] = evaluate_predictions(dev_v1_pairs, predict_fn)
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--models",
+        nargs="+",
+        required=True,
+        help="Model names: baseline_v1 stat_word_unigram stat_char_ngram stat_viterbi_lm",
+    )
+    parser.add_argument("--include-dev-v1", action="store_true")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=PROJECT / "results/experiments/eval_report.json",
+    )
+    args = parser.parse_args()
+
+    results = {}
+    for m in args.models:
+        print(f"Evaluating {m}...", flush=True)
+        res = evaluate_model(m, include_dev_v1=args.include_dev_v1)
+        results[m] = res
+        d10 = res["dev_eval_10k"]["all"]
+        v195 = res["verified_195"]["all"]
+        print(
+            f"  {m:18s} | dev_10k CER={d10['CER']*100:.2f}% WER={d10['WER']*100:.2f}% EM={d10['exact_match']*100:.2f}% ({res['dev_eval_10k_seconds']}s)"
+            f" | ver_195 CER={v195['CER']*100:.2f}% EM={v195['exact_match']*100:.2f}%",
+            flush=True,
+        )
+        for ex in res["pdf_examples"]:
+            print(f"    {ex['Franco']!r} -> {ex['Prediction']!r}", flush=True)
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    tmp = args.output.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(args.output)
+
+
+if __name__ == "__main__":
+    main()
