@@ -20,6 +20,7 @@ csv.field_size_limit(2**31 - 1)
 DEV_V2_FULL = PROJECT / "results/pairs_v2/dev.tsv"
 DEV_EVAL_10K = PROJECT / "results/pairs_v2/dev_eval_10k.tsv"
 DEV_TUNE_1K = PROJECT / "results/pairs_v2/dev_tune_1k.tsv"
+GOLD_TEST_500 = PROJECT / "results/pairs_v2/gold_test_500.tsv"
 VERIFIED_PAIRS = PROJECT / "results/pairs/verified_pairs.csv"
 
 
@@ -112,12 +113,15 @@ def load_predictor(model_name: str, stat_path: Path | None = None):
         }
         return NeuralSentenceTransliterator.from_checkpoint(ckpt_map[model_name])
 
-    if model_name == "hybrid_final":
+    if model_name in ("hybrid_final", "hybrid_no_repair"):
         from modeling.models.hybrid_decoder import HybridTransliterator
 
-        return HybridTransliterator.load(
+        obj = HybridTransliterator.load(
             stat_path=stat_path or (PROJECT / "results/models/statistical_lm.pkl.gz")
         )
+        if model_name == "hybrid_no_repair":
+            obj.enable_repair = False
+        return obj
 
     raise ValueError(f"Unknown model name: {model_name}")
 
@@ -142,23 +146,35 @@ def evaluate_model(
     dev_v2_pairs = [(rid, fr, ar) for rid, fr, ar, _ in dev_v2_rows]
     literal_92_pairs = [(rid, fr, ar) for rid, fr, ar, sim in dev_v2_rows if sim >= 0.92]
     dev_no_latin_pairs = [(rid, fr, ar) for rid, fr, ar in dev_v2_pairs if not LATIN_RE.search(ar)]
-    dev_v2_res = _eval_with_optional_batch(dev_v2_pairs, pred_obj, collect_examples=10)
-    elapsed_10k = round(time.monotonic() - t0, 2)
-    literal_92_res = (
-        _eval_with_optional_batch(literal_92_pairs, pred_obj) if literal_92_pairs else {}
-    )
-    dev_no_latin_res = (
-        _eval_with_optional_batch(dev_no_latin_pairs, pred_obj) if dev_no_latin_pairs else {}
-    )
+    if hasattr(pred_obj, "predict_batch"):
+        dev_preds = pred_obj.predict_batch([p[1] for p in dev_v2_pairs])
+        dev_lookup = {p[1]: h for p, h in zip(dev_v2_pairs, dev_preds)}
+        dev_fn = lambda s: dev_lookup[s]
+        dev_v2_res = evaluate_predictions(dev_v2_pairs, dev_fn, collect_examples=10)
+        elapsed_10k = round(time.monotonic() - t0, 2)
+        literal_92_res = evaluate_predictions(literal_92_pairs, dev_fn) if literal_92_pairs else {}
+        dev_no_latin_res = evaluate_predictions(dev_no_latin_pairs, dev_fn) if dev_no_latin_pairs else {}
+    else:
+        dev_v2_res = evaluate_predictions(dev_v2_pairs, pred_obj, collect_examples=10)
+        elapsed_10k = round(time.monotonic() - t0, 2)
+        literal_92_res = evaluate_predictions(literal_92_pairs, pred_obj) if literal_92_pairs else {}
+        dev_no_latin_res = evaluate_predictions(dev_no_latin_pairs, pred_obj) if dev_no_latin_pairs else {}
 
     verified_pairs = load_verified_pairs()
-    verified_res = _eval_with_optional_batch(verified_pairs, pred_obj, collect_examples=5)
     verified_no_latin_pairs = [(rid, fr, ar) for rid, fr, ar in verified_pairs if not LATIN_RE.search(ar)]
-    verified_no_latin_res = (
-        _eval_with_optional_batch(verified_no_latin_pairs, pred_obj)
-        if verified_no_latin_pairs
-        else {}
-    )
+    if hasattr(pred_obj, "predict_batch"):
+        ver_preds = pred_obj.predict_batch([p[1] for p in verified_pairs])
+        ver_lookup = {p[1]: h for p, h in zip(verified_pairs, ver_preds)}
+        ver_fn = lambda s: ver_lookup[s]
+        verified_res = evaluate_predictions(verified_pairs, ver_fn, collect_examples=5)
+        verified_no_latin_res = evaluate_predictions(verified_no_latin_pairs, ver_fn) if verified_no_latin_pairs else {}
+    else:
+        verified_res = evaluate_predictions(verified_pairs, pred_obj, collect_examples=5)
+        verified_no_latin_res = evaluate_predictions(verified_no_latin_pairs, pred_obj) if verified_no_latin_pairs else {}
+    gold_500_res = {}
+    if GOLD_TEST_500.exists():
+        gold_pairs = load_tsv_pairs(GOLD_TEST_500)
+        gold_500_res = _eval_with_optional_batch(gold_pairs, pred_obj, collect_examples=10)
 
     pdf_results = []
     for src, ref in PDF_EXAMPLES:
@@ -171,6 +187,7 @@ def evaluate_model(
         "dev_eval_10k": dev_v2_res,
         "dev_eval_10k_literal_92": literal_92_res,
         "dev_eval_10k_no_latin": dev_no_latin_res,
+        "gold_test_500": gold_500_res,
         "verified_195": verified_res,
         "verified_195_no_latin": verified_no_latin_res,
         "pdf_examples": pdf_results,
@@ -213,8 +230,14 @@ def main():
         v_nl = res.get("verified_195_no_latin", {}).get("all", {})
         v195 = res["verified_195"]["all"]
         v_nl_str = f" (no_lat {v_nl['CER']*100:.2f}%)" if v_nl else ""
+        g500 = res.get("gold_test_500", {}).get("all", {})
+        g_str = (
+            f" | gold_500 WAcc={(1-g500['WER'])*100:.2f}% CAcc={(1-g500['CER'])*100:.2f}%"
+            if g500
+            else ""
+        )
         print(
-            f"  {m:18s} | dev_10k CER={d10['CER']*100:.2f}% WER={d10['WER']*100:.2f}% EM={d10['exact_match']*100:.2f}%{lit_str} ({res['dev_eval_10k_seconds']}s)"
+            f"  {m:18s} | dev_10k CER={d10['CER']*100:.2f}% WER={d10['WER']*100:.2f}% EM={d10['exact_match']*100:.2f}%{lit_str}{g_str} ({res['dev_eval_10k_seconds']}s)"
             f" | ver_195 CER={v195['CER']*100:.2f}%{v_nl_str} EM={v195['exact_match']*100:.2f}%",
             flush=True,
         )

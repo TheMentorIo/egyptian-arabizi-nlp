@@ -16,7 +16,8 @@ MODEL_ORDER = [
     ("rnn_context", "F4 + Model 2: BiGRU+Attn (Char + ±8 Context)"),
     ("transformer_context", "F4 + Model 3: Compact Char Transformer (±8 Context)"),
     ("stat_viterbi_lm", "Model 1: Full Statistical Viterbi + 3-gram Arabic LM"),
-    ("hybrid_final", "Model 4 (Final): Hybrid Statistical LM + BiGRU Context"),
+    ("hybrid_no_repair", "Model 4 (No Repair): Hybrid Statistical + Neural"),
+    ("hybrid_final", "Model 4+5 (Final): Hybrid + Post-Decode Repair"),
 ]
 
 
@@ -86,6 +87,26 @@ def generate_error_analysis(
             f"| {label} | **{_pct(d10['CER'])}** | {_pct(d10['WER'])} | {_pct(d10['exact_match'])} | "
             f"{_pct(tax['orthography_norm_CER'])} | {tax['latin_leftover_words']:,} ({_pct(tax['latin_leftover_rate'])}) | "
             f"{_pct(v195['CER'])} | {_pct(v195['exact_match'])} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## 1b. Verified Unseen `gold_test_500` Accuracy (Target: ≥95% WordAcc / ≥98% CharAcc)",
+            "",
+            "| System | `gold_test_500` WordAcc ↑ | `gold_test_500` CharAcc ↑ | Ortho CharAcc ↑ | EM ↑ |",
+            "|---|---:|---:|---:|---:|",
+        ]
+    )
+    for key, label in MODEL_ORDER:
+        r = merged.get(key)
+        if not r or not r.get("gold_test_500"):
+            continue
+        g_all = r["gold_test_500"]["all"]
+        g_tax = r["gold_test_500"]["taxonomy"]
+        lines.append(
+            f"| {label} | **{_pct(1.0 - g_all['WER'])}** | **{_pct(1.0 - g_all['CER'])}** | "
+            f"{_pct(1.0 - g_tax['orthography_norm_CER'])} | {_pct(g_all['exact_match'])} |"
         )
 
     lines.extend(

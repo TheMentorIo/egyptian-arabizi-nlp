@@ -59,6 +59,14 @@
     - `transformer_context`: `25.48%` → **12.10% CER** (`68.21%` → **39.19% WER**, `val_word_CER` = **6.89%**)
     - `hybrid_final` (Selected): `8.00%` → **7.22% CER** (`23.95%` → **20.82% WER**, `9.78%` → **12.26% EM**; `lit_92` = **5.06% CER**; `dev_10k_no_latin` = **6.47% CER**; `ver_195_no_latin` = **2.30% CER**; `dev_v1_61k` = **3.13% CER**; `0` Latin leftovers)
   - Verified **29/29** unit tests (`python3 -m unittest discover -s tests -v`) and updated `docs/final_report.md`, `README.md`, `PROGRESS.md`.
+- [/] **Phase 8 — Gold Test 500, v3 Model & Pipeline Optimization, Stage 5 Repair** *(In Progress — checkpoint saved pre-shutdown 2026-12-03)*
+  - [x] `modeling/build_gold_test.py`: Generated strictly unseen **500-record** test set (`results/pairs_v2/gold_test_500.tsv` = `450` pristine strict-1:1 `review.tsv` pairs + `50` curated `GOLD_EDGE_50`; `train_dev_overlap_count: 0`, `latin_in_arabic_refs: 0`).
+  - [x] `modeling/features.py` & `modeling/models/statistical_lm.py`: Mixed-script/digit normalization (`w10→w-10`, `5tوتين→5twtyn`), proclitic-merge `fs_tok` fix, `_valid_12_split` + Pass B compound proclitic/tanween fixes (`3al`, `fel`, `gedan→جدا`), `soft_dedup` (`gededa→جديدة`) + leading-glottal 1-edit alignment (`abl→قبل`).
+  - [x] **Statistical LM v3** (`results/models/statistical_lm.pkl.gz`): Trained across `8,142,510` rows (`lex=1,746,658`, `uni=575,261`, `bi=3,338,478`, `tri=1,475,770`); `dev_10k` improved `7.42% → 6.99%` CER (`21.58% → 20.31%` WER).
+  - [x] **Neural v3** (`results/models/neural_data_v3`, `140k`/`5k`): Trained and promoted **`rnn_context_best.pt`** (`985,905` params, `val_word_CER=5.92%`, `dev_10k CER=10.27%` vs v2 `11.27%`) and **`transformer_context_best.pt`** (`1,015,121` params, 3+3 Pre-LN layers, `val_word_CER=5.96%`, `dev_10k CER=10.56%` vs v2 `12.10%`).
+  - [x] **Stage 5 `PostDecodeRepairer`** (`modeling/models/repair_stage.py`) + **Hybrid v3** (`modeling/models/hybrid_decoder.py` + `results/models/hybrid_config.json`: `rnn=0.15`, `trans=0.12`, `ambig=0.94`, `repair_lm_weight=0.25`, `repair_margin=0.75`).
+  - [x] Current `gold_test_500.tsv` (`hybrid_final`): **`CAcc=98.43%`** (`CER=1.57%`, passes `≥98%`), **`ORTHO WordAcc=95.04%`**, **`RAW WordAcc=94.01%`**, `EM=64.80%`; `verified_195`: `CER=2.90%`, `EM=74.87%`; **33/33** unit tests passing (`tests/test_repair_stage.py` added).
+  - [ ] Remaining after reboot: Run resumable `stat_lm_v4` rebuild with the `soft_dedup` + `abl→قبل` fixes (`--work-dir results/models/stat_lm_v4_work`), re-run `--tune`, run `eval_suite.py` full comparison & `error_analysis.py` (target `RAW WordAcc ≥ 95.0%`), update `docs/final_report.md` / `README.md`, and push to `origin/main`.
 
 ---
 
@@ -87,5 +95,15 @@
 ### Phase 6: Resumable Hidden-Test Submission
 ```sh
 .venv/bin/python predict_submission.py --input test.csv --output submission.csv --model hybrid_final --resume
+```
+
+### Phase 8: Post-Reboot Completion (v4 Stat LM Alignment Rebuild & Final Eval)
+```sh
+.venv/bin/python modeling/models/statistical_lm.py --min-sim 0.80 --workers 3 --chunk-size 500000 --output results/models/statistical_lm.pkl.gz --work-dir results/models/stat_lm_v4_work --resume
+.venv/bin/python modeling/models/hybrid_decoder.py --tune
+.venv/bin/python modeling/eval_suite.py --models baseline_v1 stat_word_unigram stat_char_ngram stat_viterbi_lm --output results/experiments/model1_eval.json
+.venv/bin/python modeling/eval_suite.py --models rnn_char rnn_context transformer_context --output results/experiments/milestone3_eval.json
+.venv/bin/python modeling/eval_suite.py --models hybrid_no_repair hybrid_final --include-dev-v1 --output results/experiments/hybrid_full_eval.json
+.venv/bin/python modeling/error_analysis.py
 ```
 *(Skips completed `submission.csv.shards/chunk_XXXX.done` shards and verifies ID/row integrity on merge.)*

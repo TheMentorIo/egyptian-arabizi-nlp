@@ -93,6 +93,14 @@ class Seq2SeqRNN(nn.Module):
         combined = torch.tanh(self.concat_proj(torch.cat([dec_out, context], dim=-1)))
         return self.out_proj(self.drop(combined))
 
+    @staticmethod
+    def _has_repeat_loop(seq: list[int]) -> bool:
+        n = len(seq)
+        for k in (2, 3, 4):
+            if n >= 2 * k and seq[-k:] == seq[-2 * k : -k]:
+                return True
+        return False
+
     @torch.inference_mode()
     def decode_greedy(
         self,
@@ -101,6 +109,7 @@ class Seq2SeqRNN(nn.Module):
         bos_id: int,
         eos_id: int,
         max_len: int = 28,
+        word_lens: list[int] | None = None,
     ) -> tuple[list[list[int]], list[float]]:
         batch_size = src_ids.size(0)
         enc_out, attn_keys, dec_hidden, src_pad_mask = self.encode(src_ids, src_lens)
@@ -110,7 +119,7 @@ class Seq2SeqRNN(nn.Module):
         log_probs = torch.zeros(batch_size, dtype=torch.float, device=src_ids.device)
         lengths = torch.zeros(batch_size, dtype=torch.float, device=src_ids.device)
 
-        for _ in range(max_len):
+        for step_t in range(max_len):
             logits, dec_hidden = self.decode_step(
                 cur_tok, dec_hidden, enc_out, attn_keys, src_pad_mask
             )
@@ -122,8 +131,11 @@ class Seq2SeqRNN(nn.Module):
             tok_list = next_tok.tolist()
             for idx, tok in enumerate(tok_list):
                 if not finished[idx]:
-                    if tok == eos_id:
+                    cap = max(6, int(1.8 * word_lens[idx]) + 2) if word_lens is not None else max_len
+                    if tok == eos_id or step_t >= cap or self._has_repeat_loop(seqs[idx]):
                         finished[idx] = True
+                        if tok != eos_id:
+                            next_tok[idx] = eos_id
                     else:
                         seqs[idx].append(tok)
             if finished.all():

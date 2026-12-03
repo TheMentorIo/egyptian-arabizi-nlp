@@ -18,12 +18,13 @@ if str(PROJECT) not in sys.path:
 
 from cleaning.phonetics import ARABIC_RE, DIACRITICS_RE, LATIN_RE, WORD_RE
 from modeling.features import (
-    ARABIZI_DIGIT_RE,
     FRANCO_PROCLITICS,
+    PROCLITIC_AR_PREFIXES,
     align_sentence_words,
     clean_arabic_clitics_and_hyphens,
     extract_char_ngram_features,
     letters_v2,
+    normalize_mixed_and_digit_tokens,
     tokenize_with_spans,
 )
 from modeling.metrics import evaluate_predictions
@@ -196,6 +197,7 @@ class StatisticalLMTransliterator:
         return {"?": "؟", ";": "؛"}.get(tok, tok)
 
     def predict(self, text: str, mode: str = "viterbi_lm", beam_width: int = 8) -> str:
+        text = normalize_mixed_and_digit_tokens(text)
         spans = tokenize_with_spans(text)
         if not spans:
             return text
@@ -221,6 +223,7 @@ class StatisticalLMTransliterator:
 
         # Check which adjacent word pairs can merge (proclitic + whitespace or single hyphen '-').
         can_merge = [False] * max(0, n_words - 1)
+        is_hyphen_merge = [False] * max(0, n_words - 1)
         for k in range(n_words - 1):
             if words[k] not in FRANCO_PROCLITICS:
                 continue
@@ -235,6 +238,7 @@ class StatisticalLMTransliterator:
                     and text[spans[sp_a + 1][1] : spans[sp_b][0]] == ""
                 ):
                     can_merge[k] = True
+                    is_hyphen_merge[k] = True
 
         # Check sentence breaks between consecutive words.
         breaks_after = [False] * n_words
@@ -260,6 +264,12 @@ class StatisticalLMTransliterator:
                 if not LATIN_RE.search(words[k])
                 else self._word_candidates(words[k])
             )
+            if k < n_words - 1 and is_hyphen_merge[k] and LATIN_RE.search(words[k]):
+                bound_pref = PROCLITIC_AR_PREFIXES[words[k]][0]
+                filtered = [(ar_w, lp) for ar_w, lp in cands_1 if not (words[k] in ("l", "le", "li", "lel", "ll") and ar_w == "إلى")]
+                if not any(ar_w == bound_pref for ar_w, _ in filtered):
+                    filtered.append((bound_pref, -0.1))
+                cands_1 = filtered or [(bound_pref, -0.1)]
             for s_idx, (sc, h2, h1, _, _, _) in enumerate(cur_beam):
                 for ar_w, lex_lp in cands_1:
                     lm_lp = self.lm_logp(h2, h1, ar_w)
@@ -271,6 +281,7 @@ class StatisticalLMTransliterator:
                     two = words[k] + " " + words[k + 1]
                     cands_2 = self.lexicon.get(two)
                     if cands_2:
+                        hyph_bonus = 1.8 if is_hyphen_merge[k] else 0.0
                         for ar_w, lex_lp in cands_2[:4]:
                             lm_lp = self.lm_logp(h2, h1, ar_w)
                             # Length-normalize 2:1 merge so it does not dodge an LM step.
@@ -279,6 +290,7 @@ class StatisticalLMTransliterator:
                                 + lex_lp
                                 + 2.0 * self.lambda_lm * lm_lp
                                 + self.lambda_merge
+                                + hyph_bonus
                             )
                             nh2, nh1 = ("<s>", "<s>") if breaks_after[k + 1] else (h1, ar_w)
                             states[k + 2].append((new_sc, nh2, nh1, k, s_idx, ar_w))
@@ -556,8 +568,19 @@ def train_statistical_lm(
 
     by_franco: dict[str, dict[str, int]] = defaultdict(dict)
     for (fp, ap), cnt in total_pairs.items():
-        if cnt >= min_word_cnt and not LATIN_RE.search(ap):
-            by_franco[fp][ap] = cnt
+        if cnt < min_word_cnt or LATIN_RE.search(ap):
+            continue
+        if " " not in fp and " " in ap:
+            parts = ap.split()
+            if (
+                len(parts) != 2
+                or any(len(p) == 1 for p in parts)
+                or parts[1] in ("إن", "أن", "ان", "إننا", "أننا", "إنا", "أول", "اول", "أنا", "انا", "ا", "أ", "إ")
+                or (parts[1] == "من" and not fp.endswith(("men", "mn", "min")))
+                or parts[0] in ("جدا", "جداً")
+            ):
+                continue
+        by_franco[fp][ap] = cnt
     del total_pairs
     gc.collect()
 
@@ -565,6 +588,14 @@ def train_statistical_lm(
     char_emissions: dict[str, Counter] = defaultdict(Counter)
 
     for fp, targets in by_franco.items():
+        if not fp.startswith(("w", "o", "u", "v")):
+            cleaned = {
+                ap: cnt
+                for ap, cnt in targets.items()
+                if not (ap.startswith("و") and len(ap) >= 3 and targets.get(ap[1:], 0) * 4 >= cnt)
+            }
+            if cleaned:
+                targets = cleaned
         sorted_t = sorted(targets.items(), key=lambda x: (-x[1], x[0]))[:6]
         tot = sum(c for _, c in sorted_t)
         k_len = len(sorted_t)
@@ -586,6 +617,35 @@ def train_statistical_lm(
                 for i, piece in enumerate(pieces):
                     for key in extract_char_ngram_features(fp, i):
                         char_emissions[key][piece] += weight
+
+    # Canonical compound proclitic prepositions + definite article ("في ال", "على ال", "لل", ...)
+    # and high-frequency Arabic tanween-fath (-an -> ا) adverbs missed by short consonant skeletons.
+    compound_proclitics: dict[str, list[tuple[str, float]]] = {
+        "3al": [("على ال", -0.05), ("على", -1.8)],
+        "3l": [("على ال", -0.05), ("على", -1.8)],
+        "fel": [("في ال", -0.05), ("فل", -2.2)],
+        "fil": [("في ال", -0.05), ("فل", -2.2)],
+        "wel": [("وال", -0.1), ("ويل", -2.2)],
+        "wal": [("وال", -0.1)],
+        "bel": [("بال", -0.1), ("بل", -1.6)],
+        "lel": [("لل", -0.1), ("ليل", -2.2)],
+        "gedan": [("جدا", -0.05), ("جداً", -2.5)],
+        "geddan": [("جدا", -0.05), ("جداً", -2.5)],
+        "gdan": [("جدا", -0.15), ("جدعان", -1.6)],
+        "aslan": [("أصلا", -0.05), ("اصلا", -2.2)],
+        "masalan": [("مثلا", -0.05)],
+        "3adatan": [("عادة", -0.05)],
+        "da2eman": [("دائما", -0.05)],
+        "abdan": [("أبدا", -0.05)],
+        "abadan": [("أبدا", -0.05)],
+        "fawran": [("فورا", -0.05)],
+        "tamaman": [("تماما", -0.05)],
+        "haqan": [("حقا", -0.05)],
+        "awalan": [("أولا", -0.05)],
+    }
+    for fp_key, priors in compound_proclitics.items():
+        existing = [item for item in lexicon.get(fp_key, []) if item[0] not in {p[0] for p in priors}]
+        lexicon[fp_key] = (priors + existing)[:6]
 
     # Domain policy: transliterate all English/Latin tokens phonetically as Franco into Arabic.
     ascii_keep: set[str] = set()

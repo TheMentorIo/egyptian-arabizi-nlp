@@ -12,7 +12,7 @@ if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 
 from clean_pairs import group
-from cleaning.phonetics import ARABIC_RE, LATIN_RE
+from cleaning.phonetics import ARABIC_RE, LATIN_RE, edit_distance, soft_skeleton
 from modeling.features import CharVocab, align_sentence_indexed, build_context_window
 
 csv.field_size_limit(2**31 - 1)
@@ -52,6 +52,11 @@ def _extract_examples_from_tsv(
                 if end_i - start_i != 1 or not (1 <= len(fp) <= 24 and 1 <= len(ap) <= 24):
                     continue
                 if " " in fp or " " in ap or not LATIN_RE.search(fp) or not ARABIC_RE.search(ap):
+                    continue
+                if ap.startswith("و") and not fp.startswith(("w", "o", "u", "v")):
+                    continue
+                sf, sa = soft_skeleton(fp), soft_skeleton(ap)
+                if sf and sa and edit_distance(sf, sa) > max(1, max(len(sf), len(sa)) // 3):
                     continue
                 key = (fp, ap)
                 if type_counts[key] >= max_per_type:
@@ -162,10 +167,10 @@ def build_neural_datasets(
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=PROJECT / "results/models/neural_data_v2")
-    parser.add_argument("--train-size", type=int, default=120000)
-    parser.add_argument("--val-size", type=int, default=4000)
-    parser.add_argument("--max-per-type", type=int, default=60)
+    parser.add_argument("--output-dir", type=Path, default=PROJECT / "results/models/neural_data_v3")
+    parser.add_argument("--train-size", type=int, default=140000)
+    parser.add_argument("--val-size", type=int, default=5000)
+    parser.add_argument("--max-per-type", type=int, default=70)
     parser.add_argument("--min-sim", type=float, default=0.88)
     parser.add_argument(
         "--resume",

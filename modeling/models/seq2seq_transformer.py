@@ -117,6 +117,14 @@ class Seq2SeqTransformer(nn.Module):
         )
         return self.out_proj(dec_out)
 
+    @staticmethod
+    def _has_repeat_loop(seq: list[int]) -> bool:
+        n = len(seq)
+        for k in (2, 3, 4):
+            if n >= 2 * k and seq[-k:] == seq[-2 * k : -k]:
+                return True
+        return False
+
     @torch.inference_mode()
     def decode_greedy(
         self,
@@ -125,6 +133,7 @@ class Seq2SeqTransformer(nn.Module):
         bos_id: int,
         eos_id: int,
         max_len: int = 28,
+        word_lens: list[int] | None = None,
     ) -> tuple[list[list[int]], list[float]]:
         del src_lens
         batch_size = src_ids.size(0)
@@ -137,7 +146,7 @@ class Seq2SeqTransformer(nn.Module):
         log_probs = torch.zeros(batch_size, dtype=torch.float, device=device)
         lengths = torch.zeros(batch_size, dtype=torch.float, device=device)
 
-        for _ in range(max_len):
+        for step_t in range(max_len):
             tgt_emb = self.pos(self.emb(tgt) * self.scale)
             causal = self._causal_mask(tgt.size(1), device)
             dec_out = self.decoder(
@@ -152,8 +161,11 @@ class Seq2SeqTransformer(nn.Module):
             tok_list = next_tok.tolist()
             for idx, tok in enumerate(tok_list):
                 if not finished[idx]:
-                    if tok == eos_id:
+                    cap = max(6, int(1.8 * word_lens[idx]) + 2) if word_lens is not None else max_len
+                    if tok == eos_id or step_t >= cap or self._has_repeat_loop(seqs[idx]):
                         finished[idx] = True
+                        if tok != eos_id:
+                            next_tok[idx] = eos_id
                     else:
                         seqs[idx].append(tok)
             if finished.all():

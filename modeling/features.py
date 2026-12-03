@@ -11,6 +11,7 @@ from cleaning.phonetics import (
     ARABIC_RE,
     DIACRITICS_RE,
     LATIN_RE,
+    REPEAT_RE,
     SOFT_STRIP_TRANS,
     WORD_RE,
     edit_distance,
@@ -45,24 +46,86 @@ PROCLITIC_AR_PREFIXES = {
 }
 
 
-def _can_merge_proclitic(fw_tok: str, fsoft_tok: str, aw_tok: str) -> bool:
+ARABIC_CHAR_TO_FRANCO = {
+    "ا": "a", "أ": "a", "إ": "e", "آ": "a", "ٱ": "a",
+    "ب": "b", "ت": "t", "ث": "t", "ج": "g", "ح": "7", "خ": "5",
+    "د": "d", "ذ": "d", "ر": "r", "ز": "z", "س": "s", "ش": "sh",
+    "ص": "9", "ض": "d", "ط": "6", "ظ": "z", "ع": "3", "غ": "8",
+    "ف": "f", "ق": "2", "ك": "k", "ل": "l", "م": "m", "ن": "n",
+    "ه": "h", "ة": "a", "و": "w", "ي": "y", "ى": "y",
+    "ء": "2", "ؤ": "2", "ئ": "2",
+    "پ": "b", "چ": "g", "ڤ": "f", "گ": "g",
+}
+MIXED_SCRIPT_TOK_RE = re.compile(r"[^\s]*?(?:[a-zA-Z][^\s]*?[\u0621-\u064A]|[\u0621-\u064A][^\s]*?[a-zA-Z])[^\s]*")
+PROCLITIC_DIGITS_RE = re.compile(r"(?<![a-zA-Z0-9\u0621-\u064A])([wfbkl])(\d{2,}|[01]\d*)(?![a-zA-Z0-9])")
+
+
+def normalize_mixed_and_digit_tokens(text: str) -> str:
+    """Repair intra-word Latin+Arabic script switches and split attached proclitic+digits."""
+    if not text:
+        return text
+    if re.search(r"[\u0621-\u064A]", text) and LATIN_RE.search(text):
+        def _conv_mixed(m: re.Match) -> str:
+            tok = m.group(0)
+            out = []
+            for ch in tok:
+                if "\u064b" <= ch <= "\u065f" or ch == "\u0640":
+                    continue
+                out.append(ARABIC_CHAR_TO_FRANCO.get(ch, ch))
+            return "".join(out)
+
+        text = MIXED_SCRIPT_TOK_RE.sub(_conv_mixed, text)
+    text = PROCLITIC_DIGITS_RE.sub(r"\1-\2", text)
+    return text
+
+
+def _can_merge_proclitic(fw_tok: str, fs_tok: str, aw_tok: str) -> bool:
     return (
         fw_tok in FRANCO_PROCLITICS
-        and bool(fsoft_tok)
+        and bool(fs_tok)
         and len(aw_tok) >= 3
         and aw_tok.startswith(PROCLITIC_AR_PREFIXES[fw_tok])
     )
 
 
+def _has_leading_waw_mismatch(fp_tok: str, ap_tok: str) -> bool:
+    return ap_tok.startswith("و") and not fp_tok.startswith(("w", "o", "u", "v"))
+
+
+def _valid_12_split(fp_tok: str, ap1: str, ap2: str) -> bool:
+    if ap2 in ("إن", "أن", "ان", "إننا", "أننا", "إنا", "أول", "اول", "أنا", "انا", "ا", "أ", "إ"):
+        return False
+    if ap2 == "من" and not fp_tok.endswith(("men", "mn", "min")):
+        return False
+    if ap1 in ("جدا", "جداً"):
+        return False
+    if len(ap1) == 1 and ap1 not in ("و", "ف", "ب", "ل", "ك"):
+        return False
+    if _has_leading_waw_mismatch(fp_tok, ap1):
+        return False
+    return True
+
+
+def _tanween_stem(fp_tok: str, fis: str, aw_tok: str) -> str:
+    if fis.endswith("n") and fp_tok.endswith("an") and aw_tok.endswith(("ا", "اً")):
+        return fis[:-1]
+    return fis
+
+
 def clean_arabic_clitics_and_hyphens(text: str) -> str:
-    """Clean stray apostrophes, unmerged clitic hyphens, and detached ال/و prefixes."""
+    """Clean stray apostrophes, direction marks, unmerged clitic hyphens, and ال/و spacing."""
+    text = text.replace("\u200e", "").replace("\u200f", "")
     text = re.sub(r"(?<=[\u0621-\u064A])'", "", text)
     text = re.sub(r"(^|\s)([وفبك]?)ال-(?=ال[\u0621-\u064A])", r"\1\2", text)
     text = re.sub(r"(^|\s)([وفبك]?ال|لل|و|ب|ف|ل)-(?=[\u0621-\u064A])", r"\1\2", text)
+    text = re.sub(r"(^|\s)([وبفلك])-(?=\d)", r"\1\2", text)
+    text = re.sub(r'(^|\s)([وفبك]?ال|لل|و|ب|ف|ل)-\s*(?=")', r"\1\2", text)
     text = re.sub(r"(?<=[\u0621-\u064A])-(?=[\u0621-\u064A])", " ", text)
-    text = re.sub(r"(^|\s)([وفبك]?)ال\s+(?=ال[\u0621-\u064A])", r"\1\2", text)
-    text = re.sub(r"(^|\s)([وفبك]?ال)\s+(?=[\u0621-\u064A])", r"\1\2", text)
-    text = re.sub(r"(^|\s)و\s+(?=[\u0621-\u064A])", r"\1و", text)
+    text = re.sub(r"(^|\s)(في|على)\s+ال\s+(?=ال[\u0621-\u064A])", r"\1\2 ", text)
+    text = re.sub(r"(^|\s)(في|على)\s+ال\s+(?=[\u0621-\u064A])", r"\1\2 ال", text)
+    text = re.sub(r"(^|\s)([وفبك]?|ل)ال\s+(?=ال[\u0621-\u064A])", r"\1\2", text)
+    text = re.sub(r"(^|\s)([وفبك]?ال|لل)\s+(?=(?!وال)[\u0621-\u064A])", r"\1\2", text)
+    text = re.sub(r"(^|\s)و\s+(?=(?!و)[\u0621-\u064A])", r"\1و", text)
     return text
 
 
@@ -93,6 +156,8 @@ def _align_core(
     as_ = [sound_v2(w) for w in aw]
     fsoft = [s.translate(SOFT_STRIP_TRANS) for s in fs]
     asoft = [s.translate(SOFT_STRIP_TRANS) for s in as_]
+    fsoft_dedup = [REPEAT_RE.sub(r"\1", x) for x in fsoft]
+    asoft_dedup = [REPEAT_RE.sub(r"\1", x) for x in asoft]
 
     # Fast linear O(m+n) path when the whole sentence aligns monotonically.
     fast_out: list[tuple[int, int, str, str]] = []
@@ -100,7 +165,12 @@ def _align_core(
     i = j = 0
     fast_ok = True
     while i < m and j < n:
-        if fs[i] == as_[j] or (fsoft[i] and fsoft[i] == asoft[j]):
+        if (
+            fs[i] == as_[j]
+            or (fsoft[i] and fsoft[i] == asoft[j])
+            or (fsoft_dedup[i] and fsoft_dedup[i] == asoft_dedup[j])
+            or (len(asoft[j]) >= 2 and _tanween_stem(fw[i], fsoft[i], aw[j]) == asoft[j])
+        ) and not _has_leading_waw_mismatch(fw[i], aw[j]):
             fp, ap = fw[i], aw[j]
             if LATIN_RE.search(fp) and ARABIC_RE.search(ap) and not LATIN_RE.search(ap):
                 fast_out.append((i, i + 1, fp, ap))
@@ -115,7 +185,7 @@ def _align_core(
             j += 1
         elif (
             i + 1 < m
-            and _can_merge_proclitic(fw[i], fsoft[i], aw[j])
+            and _can_merge_proclitic(fw[i], fs[i], aw[j])
             and (
                 _join_dedup(fs[i], fs[i + 1]) == as_[j]
                 or _join_dedup(fsoft[i], fsoft[i + 1]) == asoft[j]
@@ -127,9 +197,13 @@ def _align_core(
                 fast_out.append((i, i + 2, fp, ap))
             i += 2
             j += 1
-        elif j + 1 < n and (
-            fs[i] == _join_dedup(as_[j], as_[j + 1])
-            or (fsoft[i] and fsoft[i] == _join_dedup(asoft[j], asoft[j + 1]))
+        elif (
+            j + 1 < n
+            and _valid_12_split(fw[i], aw[j], aw[j + 1])
+            and (
+                fs[i] == _join_dedup(as_[j], as_[j + 1])
+                or (fsoft[i] and fsoft[i] == _join_dedup(asoft[j], asoft[j + 1]))
+            )
         ):
             fp = fw[i]
             ap = aw[j] + " " + aw[j + 1]
@@ -169,7 +243,7 @@ def _align_core(
         j_center = int(i * ratio_nm)
         j_lo = max(1, j_center - band)
         j_hi = min(n, j_center + band)
-        can_proclitic = i >= 2 and fw[i - 2] in FRANCO_PROCLITICS and bool(fsoft[i - 2])
+        can_proclitic = i >= 2 and fw[i - 2] in FRANCO_PROCLITICS and bool(fs[i - 2])
 
         for j in range(1, n + 1):
             best_val = dp[i - 1][j] + skip_pen
@@ -181,18 +255,35 @@ def _align_core(
             if j_lo <= j <= j_hi:
                 aj = as_[j - 1]
                 ajs = asoft[j - 1]
-                if fi_raw == aw_cf[j - 1] or fi == aj:
+                fis_tan = _tanween_stem(fi_raw, fis, aw[j - 1])
+                fis_d = fsoft_dedup[i - 1]
+                ajs_d = asoft_dedup[j - 1]
+                if _has_leading_waw_mismatch(fi_raw, aw[j - 1]):
+                    s11 = -0.8
+                elif fi_raw == aw_cf[j - 1] or fi == aj:
                     s11 = 2.0
-                elif fis and fis == ajs:
+                elif fis and (fis == ajs or (len(ajs) >= 2 and fis_tan == ajs)):
                     s11 = 1.85
+                elif fis_d and fis_d == ajs_d:
+                    s11 = 1.75
                 elif (
-                    len_fis >= 3
+                    len(fis_tan) >= 3
                     and len(ajs) >= 3
-                    and abs(len_fis - len(ajs)) <= 1
-                    and (fis[0] == ajs[0] or fis[-1] == ajs[-1])
-                    and edit_distance(fis, ajs) <= 1
+                    and abs(len(fis_tan) - len(ajs)) <= 1
+                    and (fis_tan[0] == ajs[0] or fis_tan[-1] == ajs[-1])
+                    and edit_distance(fis_tan, ajs) <= 1
                 ):
                     s11 = 1.1
+                elif (
+                    len(fis_tan) >= 2
+                    and len(ajs) >= 2
+                    and len(aw[j - 1]) >= 3
+                    and abs(len(fis_tan) - len(ajs)) <= 1
+                    and fis_tan[-1] == ajs[-1]
+                    and (fi_raw[0] in "aeio" or ajs[0] in ("Q", "E"))
+                    and edit_distance(fis_tan, ajs) <= 1
+                ):
+                    s11 = 1.05
                 else:
                     s11 = -1.5
                 cand11 = dp[i - 1][j - 1] + s11
@@ -212,7 +303,11 @@ def _align_core(
                         best_val = cand21
                         best_prev = (i - 2, j - 1)
 
-                if j >= 2 and (fi == a2_s[j - 1] or (fis and fis == a2_soft[j - 1])):
+                if (
+                    j >= 2
+                    and _valid_12_split(fi_raw, aw[j - 2], aw[j - 1])
+                    and (fi == a2_s[j - 1] or (fis and fis == a2_soft[j - 1]))
+                ):
                     s12 = 2.3 if fi == a2_s[j - 1] else 2.1
                     cand12 = dp[i - 1][j - 2] + s12
                     if cand12 > best_val:
@@ -253,7 +348,8 @@ def align_sentence_words(
     franco: str, arabic: str, track_ascii: bool = False
 ) -> tuple[list[tuple[str, str]], list[str]]:
     """Align Franco and Egyptian Arabic word tokens via soft-phonetic monotonic DP."""
-    fw = [tok.casefold() for tok in WORD_RE.findall(franco)]
+    norm_f = normalize_mixed_and_digit_tokens(franco)
+    fw = [tok.casefold() for tok in WORD_RE.findall(norm_f)]
     aw = [DIACRITICS_RE.sub("", tok) for tok in WORD_RE.findall(arabic)]
     aligned, ascii_kept = _align_core(fw, aw, track_ascii=track_ascii)
     return [(fp, ap) for _, _, fp, ap in aligned], ascii_kept
@@ -263,7 +359,8 @@ def align_sentence_indexed(
     franco: str, arabic: str
 ) -> tuple[list[str], list[tuple[int, int, str, str]]]:
     """Align Franco and Arabic words and return (franco_words, [(start_i, end_i, fp, ap)])."""
-    fw = [tok.casefold() for tok in WORD_RE.findall(franco)]
+    norm_f = normalize_mixed_and_digit_tokens(franco)
+    fw = [tok.casefold() for tok in WORD_RE.findall(norm_f)]
     aw = [DIACRITICS_RE.sub("", tok) for tok in WORD_RE.findall(arabic)]
     aligned, _ = _align_core(fw, aw, track_ascii=False)
     return fw, aligned

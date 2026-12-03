@@ -1,0 +1,29 @@
+{
+  "output_tsv": "/home/thementor/Desktop/project/Nlp Project/results/pairs_v2/gold_test_500.tsv",
+  "total_rows": 500,
+  "review_rows": 450,
+  "edge_rows": 50,
+  "distinct_review_doc_ids": 185,
+  "train_dev_overlap_count": 0,
+  "latin_in_arabic_refs": 0,
+  "candidate_pool_sizes": {
+    "6-15": 220,
+    "1-5": 212,
+    "16+": 84
+  },
+  "selected_categories": {
+    "review_1-5": 155,
+    "review_6-15": 215,
+    "review_16+": 80,
+    "eng_franco": 25,
+    "eng_sentence": 8,
+    "double_waw": 4,
+    "hyphen_proclitic": 4,
+    "numbers_punct": 1,
+    "proclitic_digit": 1,
+    "mixed_script": 3,
+    "homograph": 2,
+    "non_merge": 1,
+    "colloquial": 1
+  }
+}

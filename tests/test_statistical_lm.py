@@ -7,6 +7,7 @@ from cleaning.phonetics import LATIN_RE
 from modeling.features import (
     align_sentence_words,
     clean_arabic_clitics_and_hyphens,
+    normalize_mixed_and_digit_tokens,
     tokenize_with_spans,
 )
 from modeling.models.statistical_lm import StatisticalLMTransliterator, train_statistical_lm
@@ -33,6 +34,20 @@ class StatisticalLMTests(unittest.TestCase):
         self.assertNotIn(("7elwa awy", "حلوة"), pairs3)
         self.assertNotIn(("ya hnm", "هانم"), pairs3)
         self.assertIn(("7elwa", "حلوة"), pairs3)
+
+        # Proclitic w/we/wa MUST merge 2:1 instead of poisoning non-w stems with leading و!
+        pairs4, _ = align_sentence_words("w ba3deen w yeb3ad w rabna", "وبعدين ويبعد وربنا")
+        self.assertIn(("w ba3deen", "وبعدين"), pairs4)
+        self.assertIn(("w yeb3ad", "ويبعد"), pairs4)
+        self.assertIn(("w rabna", "وربنا"), pairs4)
+        self.assertNotIn(("ba3deen", "وبعدين"), pairs4)
+
+        # Tanween "geddan" must NOT split 1:2 into "جدا إن"!
+        pairs5, _ = align_sentence_words("geddan ya3ny", "جدا إن")
+        self.assertNotIn(("geddan", "جدا إن"), pairs5)
+
+        # Mixed-script and proclitic+digit normalization
+        self.assertEqual(normalize_mixed_and_digit_tokens("w10 5tوتين mمكن"), "w-10 5twtyn mmkn")
 
     def test_english_as_franco_and_clitic_hyphen_cleanup(self):
         # Mixed-Latin targets like "PDF" or "org أو" must not pollute lexicon alignment.

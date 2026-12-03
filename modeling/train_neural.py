@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import math
+import re
 import sys
 import time
 from pathlib import Path
@@ -20,6 +21,7 @@ from modeling.features import (
     CharVocab,
     build_context_window,
     clean_arabic_clitics_and_hyphens,
+    normalize_mixed_and_digit_tokens,
     tokenize_with_spans,
 )
 from modeling.metrics import edit_distance
@@ -132,12 +134,14 @@ def evaluate_word_cer(
 def train_neural(
     model_type: str,
     features: str,
-    data_dir: Path = PROJECT / "results/models/neural_data",
+    data_dir: Path = PROJECT / "results/models/neural_data_v3",
     output_dir: Path = PROJECT / "results/models",
     run_name: str | None = None,
     epochs: int = 8,
     batch_size: int = 256,
     lr: float = 2e-3,
+    hidden_dim: int = 160,
+    num_layers: int | None = None,
     resume: bool = True,
     quick: bool = False,
 ) -> Path:
@@ -162,16 +166,18 @@ def train_neural(
         collate_fn=lambda b: _collate(b, vocab.pad_id),
     )
 
+    rnn_layers = 2 if num_layers is None else num_layers
+    tr_layers = 3 if num_layers is None else num_layers
     config = {
         "model": model_type,
         "features": features,
         "emb_dim": 64,
-        "hidden_dim": 144,
-        "enc_layers": 1,
+        "hidden_dim": hidden_dim,
+        "enc_layers": rnn_layers,
         "d_model": 128,
         "nhead": 4,
-        "num_enc_layers": 2,
-        "num_dec_layers": 2,
+        "num_enc_layers": tr_layers,
+        "num_dec_layers": tr_layers,
         "dim_feedforward": 256,
         "norm_first": True,
         "dropout": 0.15 if model_type == "rnn" else 0.10,
@@ -349,6 +355,11 @@ class NeuralSentenceTransliterator:
             return "," if (prev_digit or next_digit) else "،"
         return {"?": "؟", ";": "؛"}.get(tok, tok)
 
+    @staticmethod
+    def _target_word_len(inp: str) -> int:
+        m = re.search(r"<W>\s*(.*?)\s*</W>", inp)
+        return len(m.group(1)) if m else len(inp)
+
     @torch.inference_mode()
     def predict_batch_inputs(self, inputs: list[str], batch_size: int = 256) -> dict[str, str]:
         """Predict unique encoded model input strings (word or context window) in batches."""
@@ -366,8 +377,14 @@ class NeuralSentenceTransliterator:
                 src_pad = torch.full((len(chunk), max_s), self.vocab.pad_id, dtype=torch.long)
                 for row_i, (_, ids) in enumerate(chunk):
                     src_pad[row_i, : len(ids)] = torch.tensor(ids, dtype=torch.long)
+                wlens = [self._target_word_len(inp) for inp, _ in chunk]
                 seqs, _ = self.model.decode_greedy(
-                    src_pad, src_lens, self.vocab.bos_id, self.vocab.eos_id, max_len=28
+                    src_pad,
+                    src_lens,
+                    self.vocab.bos_id,
+                    self.vocab.eos_id,
+                    max_len=28,
+                    word_lens=wlens,
                 )
                 for (inp, _), seq in zip(chunk, seqs):
                     pred = self.vocab.decode_ids(seq)
@@ -411,7 +428,8 @@ class NeuralSentenceTransliterator:
         parsed = []
         needed_inputs: list[str] = []
 
-        for sent in sentences:
+        for orig_sent in sentences:
+            sent = normalize_mixed_and_digit_tokens(orig_sent)
             spans = tokenize_with_spans(sent)
             word_indices = [idx for idx, (_, _, _, is_w) in enumerate(spans) if is_w]
             words = [spans[idx][2].casefold() for idx in word_indices]
@@ -470,11 +488,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=("rnn", "transformer"), required=True)
     parser.add_argument("--features", choices=("char", "context"), required=True)
-    parser.add_argument("--data-dir", type=Path, default=PROJECT / "results/models/neural_data_v2")
+    parser.add_argument("--data-dir", type=Path, default=PROJECT / "results/models/neural_data_v3")
     parser.add_argument("--run-name", type=str, default=None)
     parser.add_argument("--epochs", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--lr", type=float, default=2e-3)
+    parser.add_argument("--hidden-dim", type=int, default=160)
+    parser.add_argument("--num-layers", type=int, default=None)
     parser.add_argument("--resume", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--quick", action="store_true")
     args = parser.parse_args()
@@ -487,6 +507,8 @@ def main():
         epochs=args.epochs,
         batch_size=args.batch_size,
         lr=args.lr,
+        hidden_dim=args.hidden_dim,
+        num_layers=args.num_layers,
         resume=args.resume,
         quick=args.quick,
     )
