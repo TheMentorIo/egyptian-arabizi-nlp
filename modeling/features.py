@@ -31,7 +31,7 @@ ARABIZI_DIGIT_RE = re.compile(r"[23456789]")
 FRANCO_PROCLITICS = {
     "el", "al", "il", "ul", "w", "we", "wa", "b", "be", "bi",
     "f", "fe", "fi", "l", "le", "li", "ll", "lel", "wel", "wal",
-    "bel", "fel", "fil", "k", "ka", "s", "sa", "3al", "3l",
+    "bel", "k", "ka", "s", "sa",
 }
 PROCLITIC_AR_PREFIXES = {
     "el": ("ال", "ل"), "al": ("ال", "ل"), "il": ("ال", "ل"), "ul": ("ال", "ل"),
@@ -40,9 +40,7 @@ PROCLITIC_AR_PREFIXES = {
     "f": ("ف",), "fe": ("ف",), "fi": ("ف",),
     "l": ("ل",), "le": ("ل",), "li": ("ل",), "ll": ("لل", "ل"), "lel": ("لل", "ل"),
     "wel": ("وال", "ول"), "wal": ("وال", "ول"), "bel": ("بال", "بل"),
-    "fel": ("فال", "فل"), "fil": ("فال", "فل"),
     "k": ("ك",), "ka": ("ك",), "s": ("س",), "sa": ("س",),
-    "3al": ("عال", "عل"), "3l": ("عال", "عل"),
 }
 
 
@@ -93,7 +91,7 @@ def _has_leading_waw_mismatch(fp_tok: str, ap_tok: str) -> bool:
 
 
 def _valid_12_split(fp_tok: str, ap1: str, ap2: str) -> bool:
-    if ap2 in ("إن", "أن", "ان", "إننا", "أننا", "إنا", "أول", "اول", "أنا", "انا", "ا", "أ", "إ"):
+    if ap2 in ("إن", "أن", "ان", "إننا", "أننا", "إنا", "أول", "اول", "أنا", "انا", "ا", "أ", "إ", "نا", "ني", "كم", "هم", "هن", "ها"):
         return False
     if ap2 == "من" and not fp_tok.endswith(("men", "mn", "min")):
         return False
@@ -189,6 +187,10 @@ def _align_core(
             and (
                 _join_dedup(fs[i], fs[i + 1]) == as_[j]
                 or _join_dedup(fsoft[i], fsoft[i + 1]) == asoft[j]
+                or (
+                    _join_dedup(fsoft[i], fsoft[i + 1])
+                    and REPEAT_RE.sub(r"\1", _join_dedup(fsoft[i], fsoft[i + 1])) == asoft_dedup[j]
+                )
             )
         ):
             fp = fw[i] + " " + fw[i + 1]
@@ -219,6 +221,7 @@ def _align_core(
 
     f2_s = [""] + [_join_dedup(fs[k - 1], fs[k]) for k in range(1, m)]
     f2_soft = [""] + [_join_dedup(fsoft[k - 1], fsoft[k]) for k in range(1, m)]
+    f2_soft_dedup = [""] + [REPEAT_RE.sub(r"\1", x) for x in f2_soft[1:]]
     a2_s = [""] + [_join_dedup(as_[k - 1], as_[k]) for k in range(1, n)]
     a2_soft = [""] + [_join_dedup(asoft[k - 1], asoft[k]) for k in range(1, n)]
     aw_cf = [w.casefold() for w in aw]
@@ -295,9 +298,13 @@ def _align_core(
                     can_proclitic
                     and len(aw[j - 1]) >= 3
                     and aw[j - 1].startswith(PROCLITIC_AR_PREFIXES[fw[i - 2]])
-                    and (f2_s[i - 1] == aj or (f2_soft[i - 1] and f2_soft[i - 1] == ajs))
+                    and (
+                        f2_s[i - 1] == aj
+                        or (f2_soft[i - 1] and f2_soft[i - 1] == ajs)
+                        or (f2_soft_dedup[i - 1] and f2_soft_dedup[i - 1] == ajs_d)
+                    )
                 ):
-                    s21 = 2.45 if f2_s[i - 1] == aj else 2.25
+                    s21 = 2.45 if f2_s[i - 1] == aj else 2.25 if f2_soft[i - 1] == ajs else 2.15
                     cand21 = dp[i - 2][j - 1] + s21
                     if cand21 > best_val:
                         best_val = cand21

@@ -113,6 +113,8 @@ class PostDecodeRepairer:
         # Pass B: Left+Right bidirectional LM contextual rescoring on ambiguous lexicon segments
         n_scores = neural_scores or {}
         for idx, (sk, ek, cur_em) in enumerate(segs):
+            if cur_em in ("ل", "لل", "ب", "ف", "ك", "و", "ال", "وال", "بال", "في ال", "على ال"):
+                continue
             fp = " ".join(franco_words[sk:ek])
             if not LATIN_RE.search(fp):
                 continue
@@ -176,7 +178,7 @@ class PostDecodeRepairer:
             u_full = self.stat.unigrams.get(full, -99.0)
             u_stem = self.stat.unigrams.get(stem, -99.0)
             # Only collapse "ووX" when unattested/rare garbage (protect valid "وواضحة", "وواحد", etc.)
-            if u_full < -10.0 or u_stem > u_full + 6.0:
+            if full not in self.stat.unigrams or u_stem > u_full + 7.0:
                 if u_stem > u_full + 2.0:
                     return stem
             return full

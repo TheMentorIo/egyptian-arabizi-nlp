@@ -575,7 +575,7 @@ def train_statistical_lm(
             if (
                 len(parts) != 2
                 or any(len(p) == 1 for p in parts)
-                or parts[1] in ("إن", "أن", "ان", "إننا", "أننا", "إنا", "أول", "اول", "أنا", "انا", "ا", "أ", "إ")
+                or parts[1] in ("إن", "أن", "ان", "إننا", "أننا", "إنا", "أول", "اول", "أنا", "انا", "ا", "أ", "إ", "نا", "ني", "كم", "هم", "هن", "ها")
                 or (parts[1] == "من" and not fp.endswith(("men", "mn", "min")))
                 or parts[0] in ("جدا", "جداً")
             ):
@@ -628,7 +628,8 @@ def train_statistical_lm(
         "wel": [("وال", -0.1), ("ويل", -2.2)],
         "wal": [("وال", -0.1)],
         "bel": [("بال", -0.1), ("بل", -1.6)],
-        "lel": [("لل", -0.1), ("ليل", -2.2)],
+        "lel": [("لل", -0.05)],
+        "ll": [("لل", -0.05)],
         "gedan": [("جدا", -0.05), ("جداً", -2.5)],
         "geddan": [("جدا", -0.05), ("جداً", -2.5)],
         "gdan": [("جدا", -0.15), ("جدعان", -1.6)],
@@ -644,8 +645,46 @@ def train_statistical_lm(
         "awalan": [("أولا", -0.05)],
     }
     for fp_key, priors in compound_proclitics.items():
-        existing = [item for item in lexicon.get(fp_key, []) if item[0] not in {p[0] for p in priors}]
+        existing = [
+            item
+            for item in lexicon.get(fp_key, [])
+            if item[0] not in {p[0] for p in priors}
+            and not (fp_key in ("ll", "lel") and item[0] == "إلى")
+        ]
         lexicon[fp_key] = (priors + existing)[:6]
+
+    # Data-driven 2:1 proclitic consistency rescue: if a proclitic+stem merge lacks the
+    # composed Arabic form from confident 1:1 stem entries even though unigrams attest it
+    # strongly above the 2:1 top target, promote the composed Arabic word.
+    for fp, cands in list(lexicon.items()):
+        if " " not in fp or not cands:
+            continue
+        parts = fp.split(" ")
+        if len(parts) != 2 or parts[0] not in FRANCO_PROCLITICS:
+            continue
+        proc, stem = parts
+        scands = lexicon.get(stem)
+        if not scands or scands[0][1] <= -0.35:
+            continue
+        top_stem = scands[0][0]
+        if " " in top_stem or len(top_stem) < 2:
+            continue
+        pref = PROCLITIC_AR_PREFIXES[proc][0]
+        if pref == "لل" and top_stem.startswith("ال"):
+            comp = "لل" + top_stem[2:]
+        elif pref.endswith("ال") and top_stem.startswith("ال"):
+            comp = pref[:-2] + top_stem
+        elif pref == "ل" and top_stem.startswith("ال"):
+            comp = "لل" + top_stem[2:]
+        else:
+            comp = pref + top_stem
+        if len(comp) < 3 or comp in {a for a, _ in cands}:
+            continue
+        u_comp = unigrams.get(comp, -99.0)
+        u_cur = unigrams.get(cands[0][0], -99.0)
+        if u_comp > -99.0 and u_comp > u_cur + 0.5:
+            shifted = [(a, round(lp - 2.0, 5)) for a, lp in cands[:5]]
+            lexicon[fp] = [(comp, -0.05)] + shifted
 
     # Domain policy: transliterate all English/Latin tokens phonetically as Franco into Arabic.
     ascii_keep: set[str] = set()
