@@ -77,7 +77,8 @@ Supports multi-line paragraphs, atomic shard checkpointing (`--resume`), and aut
 
 ## Key Project Files
 
-- **Report & Tracking:** [Final Project Document](docs/final_report.md) · [Error Analysis](results/experiments/error_analysis.md) · [Progress & Runbook](PROGRESS.md)
+- **Report & Tracking:** [Documentation Hub](docs/README.md) · [Problems & Solutions](docs/problems_and_solutions.md) · [Final Project Document](docs/final_report.md) · [Error Analysis](results/experiments/error_analysis.md) · [Progress & Runbook](PROGRESS.md)
+- **Stage Docs:** [Stage 0 Cleaning](docs/stage_0_data_cleaning.md) · [Stage 1 Features](docs/stage_1_features_and_alignment.md) · [Stage 2 Stat LM](docs/stage_2_statistical_lm.md) · [Stage 3 Neural](docs/stage_3_neural_models.md) · [Stage 4 & 5 Hybrid/Repair](docs/stage_4_5_hybrid_and_repair.md) · [Eval & Deployment](docs/evaluation_and_deployment.md)
 - **Data Cleaning & Gold Benchmark:** [Cleaning v2](cleaning/clean_v2.py) · [Phonetics v2](cleaning/phonetics.py) · [Gold Test 500 Builder](modeling/build_gold_test.py) · [Original v1 Cleaner](clean_pairs.py)
 - **Features & Evaluation:** [Features & Aligners](modeling/features.py) · [Metrics & Taxonomy](modeling/metrics.py) · [Evaluation Suite](modeling/eval_suite.py) · [Error Analysis](modeling/error_analysis.py)
 - **Models & Repair:** [Statistical Viterbi+LM (M1)](modeling/models/statistical_lm.py) · [BiGRU+Attention (M2)](modeling/models/seq2seq_rnn.py) · [Transformer (M3)](modeling/models/seq2seq_transformer.py) · [Hybrid Decoder (M4)](modeling/models/hybrid_decoder.py) · [Stage 5 Post-Decode Repair (M5)](modeling/models/repair_stage.py) · [PyTorch Trainer](modeling/train_neural.py)

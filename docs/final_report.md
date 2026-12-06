@@ -90,3 +90,16 @@ Built by [modeling/build_gold_test.py](file:///home/thementor/Desktop/project/Nl
 - **Hidden Test-Set Submission CLI ([predict_submission.py](file:///home/thementor/Desktop/project/Nlp%20Project/predict_submission.py)):** Resumable shard-checkpointed inference supporting multi-line paragraphs and ID integrity checks.
 - **Interactive Web & CLI Demo ([demo/app.py](file:///home/thementor/Desktop/project/Nlp%20Project/demo/app.py)):** Live Flask web comparison UI, `--cli`, and `--text` modes.
 - **Automated Verification:** **33/33 unit tests** passing across [tests/](file:///home/thementor/Desktop/project/Nlp%20Project/tests/).
+
+---
+
+## 6. Detailed Documentation Index
+
+- **[Documentation Hub & System Map](./README.md)**
+- **[Engineering Postmortem: Problems Faced & Solutions](./problems_and_solutions.md)** — Detailed root-cause and fix guide for all 12 engineering challenges (`Cleaning v1` data loss, English-as-Franco, proclitic `2:1` merges, `w` poisoning, OOV loops, Transformer Pre-LN, `soft_dedup`, tanween/glottal alignment, compound proclitics, `2:1` proclitic rescue, `DOUBLE_WAW_RE`, CPU/RAM scaling).
+- **[Stage 0 — Data Cleaning v2 & Split Isolation](./stage_0_data_cleaning.md)**
+- **[Stage 1 — Features, Normalization & Phonetic Alignment](./stage_1_features_and_alignment.md)**
+- **[Stage 2 — Statistical Contextual Viterbi + 3-Gram LM (Model 1 v4)](./stage_2_statistical_lm.md)**
+- **[Stage 3 — Contextual Neural Seq2Seq Models (BiGRU+Attn & Transformer v3)](./stage_3_neural_models.md)**
+- **[Stage 4 & 5 — Hybrid Ensemble Decoder & Post-Decode Repair](./stage_4_5_hybrid_and_repair.md)**
+- **[Evaluation, Gold Benchmark (`gold_test_500`), Testing & Deployment Runbook](./evaluation_and_deployment.md)**
