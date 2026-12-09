@@ -14,6 +14,7 @@ from modeling.eval_suite import load_predictor
 
 SUPPORTED_MODELS = (
     "hybrid_final",
+    "sentence_transformer",
     "stat_viterbi_lm",
     "rnn_context",
     "rnn_char",
@@ -67,7 +68,10 @@ def create_app() -> Flask:
         comparisons = {}
         if compare:
             for m in SUPPORTED_MODELS:
-                comparisons[m] = output if m == model_name else translate_text(text, model_name=m)
+                try:
+                    comparisons[m] = output if m == model_name else translate_text(text, model_name=m)
+                except FileNotFoundError:
+                    continue
         latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
         return jsonify(
             {

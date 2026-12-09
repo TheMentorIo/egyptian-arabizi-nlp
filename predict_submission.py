@@ -161,7 +161,15 @@ def main():
     parser.add_argument(
         "--model",
         default="hybrid_final",
-        choices=("hybrid_final", "stat_viterbi_lm", "rnn_context", "rnn_char", "transformer_context", "baseline_v1"),
+        choices=(
+            "hybrid_final",
+            "sentence_transformer",
+            "stat_viterbi_lm",
+            "rnn_context",
+            "rnn_char",
+            "transformer_context",
+            "baseline_v1",
+        ),
     )
     parser.add_argument("--chunk-size", type=int, default=2000)
     parser.add_argument("--batch-size", type=int, default=256)
