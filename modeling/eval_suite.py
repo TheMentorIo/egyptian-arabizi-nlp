@@ -116,6 +116,19 @@ def load_predictor(model_name: str, stat_path: Path | None = None):
     if model_name in ("hybrid_final", "hybrid_no_repair"):
         from modeling.models.hybrid_decoder import HybridTransliterator
 
+        selection_path = PROJECT / "results/data_validation/selection.json"
+        if model_name == "hybrid_final" and stat_path is None and selection_path.exists():
+            selection = json.loads(selection_path.read_text())
+            if selection["recommended"] != "incumbent":
+                from cleaning.data_validation import digest
+                files = {}
+                for role, artifact in selection["checkpoints"].items():
+                    path = PROJECT / artifact["path"]
+                    if digest(path) != artifact["sha256"]:
+                        raise ValueError(f"Selected {role} checkpoint changed")
+                    files[role] = path
+                return HybridTransliterator.load(stat_path=files["stat"], neural_ckpt=files["rnn"],
+                                                 config_path=files["hybrid_config"], trans_ckpt=files["transformer"])
         obj = HybridTransliterator.load(
             stat_path=stat_path or (PROJECT / "results/models/statistical_lm.pkl.gz")
         )

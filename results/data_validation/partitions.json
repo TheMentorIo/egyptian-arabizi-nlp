@@ -1,0 +1,21 @@
+{
+  "rows": {
+    "review": 6589,
+    "evaluation": 355549,
+    "tune": 114041,
+    "excluded_tune": 22,
+    "train": 8884109
+  },
+  "old_tune_docs_excluded_from_evaluation": 977,
+  "partition_documents": {
+    "train": 515431,
+    "evaluation": 20967,
+    "tune": 6148,
+    "review": 401
+  },
+  "files": {
+    "source_split.csv": "4c5efc09e9179bbb103a0b9d88c759db024cc3b1cf9b1a7d485ba3788ac889da",
+    "tune.tsv": "0d1cf04a2c5b1036853deeb2975e5dcd46eec0863469f4c906dad1bb5b7069ad",
+    "evaluation.tsv": "d38f53992d62e7837cc6fe044e41e61846f40a064a5347ad6d9b6fd105be10f3"
+  }
+}

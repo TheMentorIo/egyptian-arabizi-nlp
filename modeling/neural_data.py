@@ -18,6 +18,22 @@ from modeling.features import CharVocab, align_sentence_indexed, build_context_w
 csv.field_size_limit(2**31 - 1)
 
 
+def neural_words(franco, arabic):
+    fw, aligned = align_sentence_indexed(franco, arabic)
+    for start_i, end_i, fp, ap in aligned:
+        if end_i - start_i != 1 or not (1 <= len(fp) <= 24 and 1 <= len(ap) <= 24):
+            continue
+        if " " in fp or " " in ap or not LATIN_RE.search(fp) or not ARABIC_RE.search(ap):
+            continue
+        if ap.startswith("و") and not fp.startswith(("w", "o", "u", "v")):
+            continue
+        sf, sa = soft_skeleton(fp), soft_skeleton(ap)
+        if sf and sa and edit_distance(sf, sa) > max(1, max(len(sf), len(sa)) // 3):
+            continue
+        ctx = build_context_window(fw, start_i, left_chars=8, right_chars=8, end_idx=end_i)
+        yield fp,ctx,ap
+
+
 def _extract_examples_from_tsv(
     tsv_path: Path,
     target_count: int,
@@ -47,23 +63,12 @@ def _extract_examples_from_tsv(
             franco = row[idx_f]
             if exclude_norms and group(franco) in exclude_norms:
                 continue
-            fw, aligned = align_sentence_indexed(franco, row[idx_a])
-            for start_i, end_i, fp, ap in aligned:
-                if end_i - start_i != 1 or not (1 <= len(fp) <= 24 and 1 <= len(ap) <= 24):
-                    continue
-                if " " in fp or " " in ap or not LATIN_RE.search(fp) or not ARABIC_RE.search(ap):
-                    continue
-                if ap.startswith("و") and not fp.startswith(("w", "o", "u", "v")):
-                    continue
-                sf, sa = soft_skeleton(fp), soft_skeleton(ap)
-                if sf and sa and edit_distance(sf, sa) > max(1, max(len(sf), len(sa)) // 3):
-                    continue
+            for fp,ctx,ap in neural_words(franco,row[idx_a]):
                 key = (fp, ap)
                 if type_counts[key] >= max_per_type:
                     continue
                 type_counts[key] += 1
-                ctx = build_context_window(fw, start_i, left_chars=8, right_chars=8, end_idx=end_i)
-                out.append((fp, ctx, ap))
+                out.append((fp,ctx,ap))
                 if len(out) >= target_count:
                     return out
     return out

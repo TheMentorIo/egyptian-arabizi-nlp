@@ -298,8 +298,14 @@ def _sanitize_tsv(text: str) -> str:
 
 
 def _load_splits(split_path: Path) -> dict[str, str]:
+    splits = {}
     with split_path.open(encoding="utf-8", newline="") as f:
-        return {r["ID"]: r["split"] for r in csv.DictReader(f)}
+        for row in csv.DictReader(f):
+            rid, partition = row["ID"], row["split"]
+            if rid in splits or partition not in {"train", "development", "review"}:
+                raise ValueError(f"Invalid split entry for {rid}")
+            splits[rid] = partition
+    return splits
 
 
 def _load_review_blocks() -> set[str]:
@@ -350,9 +356,7 @@ def _process_chunk(
         for rid, pairs, rec_stats in results:
             chunk_stats["input_records"] += 1
             chunk_stats.update(rec_stats)
-            split_name = splits.get(rid, "train")
-            if split_name not in writers:
-                split_name = "train"
+            split_name = splits[rid]
             if pairs:
                 chunk_stats["records_with_pairs"] += 1
             for f_txt, a_txt, tier, sim, src in pairs:
@@ -508,7 +512,7 @@ def run_cleaning(
             p.unlink()
     shards_dir.mkdir(parents=True, exist_ok=True)
 
-    splits = _load_splits(split_path) if split_path.exists() else {}
+    splits = _load_splits(split_path)
     blocked_review = _load_review_blocks()
     total_stats = Counter()
 
@@ -565,7 +569,8 @@ def run_cleaning(
     }
     stats_out = output_dir / "stats.json"
     stats_out.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    if limit is None:
+    if (limit is None and input_path.resolve() == (PROJECT / "dataset.csv").resolve()
+            and output_dir.resolve() == (PROJECT / "results/pairs_v2").resolve()):
         diag_path = PROJECT / "results/diagnostics/cleaning_v2_stats.json"
         diag_path.parent.mkdir(parents=True, exist_ok=True)
         diag_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")

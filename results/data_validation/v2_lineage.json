@@ -1,0 +1,12 @@
+{
+  "reconstructed_rows": {
+    "train": 8884109,
+    "dev": 469612,
+    "review": 6589
+  },
+  "sha256": {
+    "train": "daaf54109b263689ecb8e19aad01a4a1102708bb044a63af3ba31fa97fa91963",
+    "dev": "a57d493a9261fa86616cbd8331c6fbfb23a34e6c286783e7f6b43328ad4e731f",
+    "review": "8c9f8b27d59770a9ec929e7420859ec23e7c260f15c95d02d52dfa2e2c21a0f8"
+  }
+}
