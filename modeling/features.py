@@ -19,7 +19,7 @@ from cleaning.phonetics import (
 )
 
 TOKENS_RE = re.compile(
-    r"[a-zA-Z0-9]+(?:['\u2019][a-zA-Z0-9]+)*|[^\W_]+|[^\w\s]|_",
+    r"⟦\d+⟧|\uE000\d+\uE001|[a-zA-Z0-9]+(?:['\u2019][a-zA-Z0-9]+)*|[^\W_]+|[^\w\s]|_",
     re.UNICODE,
 )
 WORD_TOKEN_RE = re.compile(
@@ -116,7 +116,7 @@ def clean_arabic_clitics_and_hyphens(text: str) -> str:
     text = re.sub(r"(?<=[\u0621-\u064A])'", "", text)
     text = re.sub(r"(^|\s)([وفبك]?)ال-(?=ال[\u0621-\u064A])", r"\1\2", text)
     text = re.sub(r"(^|\s)([وفبك]?ال|لل|و|ب|ف|ل)-(?=[\u0621-\u064A])", r"\1\2", text)
-    text = re.sub(r"(^|\s)([وبفلك])-(?=\d)", r"\1\2", text)
+    text = re.sub(r"(^|\s)([وبفلك])-(?=\d|⟦\d+⟧|\uE000\d+\uE001)", r"\1\2", text)
     text = re.sub(r'(^|\s)([وفبك]?ال|لل|و|ب|ف|ل)-\s*(?=")', r"\1\2", text)
     text = re.sub(r"(?<=[\u0621-\u064A])-(?=[\u0621-\u064A])", " ", text)
     text = re.sub(r"(^|\s)(في|على)\s+ال\s+(?=ال[\u0621-\u064A])", r"\1\2 ", text)

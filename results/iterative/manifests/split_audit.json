@@ -1,0 +1,23 @@
+{
+  "counts": {
+    "train_rows": 8884109,
+    "tune_rows": 1000,
+    "heldout_rows": 10000
+  },
+  "train_vs_tune": {
+    "exact_pair_overlaps": 0,
+    "exact_input_overlaps": 0,
+    "normalized_group_overlaps": 0
+  },
+  "train_vs_heldout": {
+    "exact_pair_overlaps": 0,
+    "exact_input_overlaps": 0,
+    "normalized_group_overlaps": 0
+  },
+  "tune_vs_heldout": {
+    "exact_pair_overlaps": 0,
+    "exact_input_overlaps": 1,
+    "normalized_group_overlaps": 1
+  },
+  "elapsed_seconds": 0.0
+}

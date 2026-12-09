@@ -29,3 +29,10 @@ results/experiments/*.tmp
 *.pkl
 *.sqlite*
 .pytest_cache/
+
+# Reproducible dataset-only experiment releases, splits and training shards
+results/data_validation/*
+!results/data_validation/*.json
+
+# Large binary snapshots for iterative rollback
+results/iterative/snapshots/

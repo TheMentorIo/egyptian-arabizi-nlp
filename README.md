@@ -2,7 +2,44 @@
 
 Transliterates Egyptian Arabizi (Franco-Arabic) such as `n2l w t7weel el ta2a`, `enta 3amel eh?`, and English loanwords (`org`, `book`) phonetically into Egyptian Arabic script (`نقل وتحويل الطاقة`, `أنت عامل إيه؟`, `أورج`, `بوك`). Built strictly from the supplied `dataset.csv` with **zero external datasets or pretrained weights**.
 
-## Final Results Leaderboard (v4 Pipeline + Stage 5 Repair)
+## Current dataset-only validation & Iterative Optimization (Phase 9)
+
+### Promoted `hybrid_final` (Protected-Span Decoding + Pairwise Contextual Reranker)
+Starting from the frozen `baseline_hybrid_final` snapshot, a controlled single-factor iterative loop tuned strictly on `1,000` frozen passages ([`tune_1k_manifest.json`](results/iterative/manifests/tune_1k_manifest.json)) and verified once on `10,000` sealed held-out passages ([`heldout_10k_manifest.json`](results/iterative/manifests/heldout_10k_manifest.json), `0` train overlaps across `8,884,109` training rows in [`split_audit.json`](results/iterative/manifests/split_audit.json)). Stopped on a verified **`tested-candidate plateau`** in Round 6 (`r5_ambig_neural_oov_rescue` promoted after passing all held-out gates):
+
+- **Primary objective (`linguistic_char_errors`)**: integer Levenshtein character edit distance (tie-break `MATCH > SUB > DEL > INS`) over NFC-preserved text with expected protected spans masked (`url > email > date > time > number`, `protected_spans_v1` via [`modeling/protected_spans.py`](modeling/protected_spans.py), excluding Franco alphanumeric tokens and apostrophe digraphs). Secondary metrics track `full_char_errors`, `wer` (`[^\W_]+` tokenization), `expected_copy_failures`, and `false_protection_count`.
+- **`tune_1k` (1,000 passages, 97,000 linguistic / 97,885 full ref chars):** `5,700 -> 5,549` linguistic char errors (`5.876% -> 5.721%` CER), `180 -> 0` protected char errors (`expected_copy_failures: 24 -> 13`, `missing_spans: 11 -> 0`, `false_protection_count: 0`), full CER `6.007% -> 5.669%`, WER `16.86% -> 16.43%`.
+- **Sealed `heldout_10k` (10,000 passages, 960,599 linguistic / 969,358 full ref chars):** `60,603 -> 59,608` linguistic char errors (`-995`, CER `6.309% -> 6.205%`; **paired bootstrap 95% CI `[-0.1218%, -0.0854%]`**, `P(winner better) = 1.000`, `n_boot = 2,000`, seed `261128`), `1,594 -> 11` protected char errors, `62,197 -> 59,619` full char errors (`6.416% -> 6.150%` CER), WER `17.674% -> 17.367%`, `expected_copy_failures: 329 -> 138` (`missing_spans: 196 -> 0`, `false_protection_count: 0`). ([Full held-out JSON](results/iterative/final_heldout_comparison.json) · [Iterative details](PROGRESS.md))
+
+| Iterative CLI Commands | Command |
+|---|---|
+| Freeze deterministic manifests & rollback snapshot | `.venv/bin/python iterative/manifests.py --init --overwrite` |
+| Train train-only pairwise contextual reranker | `.venv/bin/python iterative/reranker.py --train --max-examples 25000` |
+| Diagnose incumbent without mutating state | `.venv/bin/python iterative/runner.py --diagnose-baseline` |
+| Run controlled rounds until `tested-candidate plateau` | `.venv/bin/python iterative/experiments.py --run` |
+| Evaluate winner vs baseline once on sealed `10k` split | `.venv/bin/python iterative/experiments.py --final-heldout` |
+
+**Rollback to pre-Phase-9 `baseline_hybrid_final`:**
+```sh
+cp results/iterative/snapshots/baseline_hybrid_final/hybrid_config.json results/models/hybrid_config.json
+```
+
+### Earlier dataset-only validation experiment
+
+The revised cleaner produced 8,885,648 training passages. All 9,476,206 candidate pairs were reconstructed from their recorded source offsets before deduplication. A new 1,000-passage tuning sample and 10,000-passage evaluation sample separate source documents. These benchmarks include harder and longer examples than the historical leaderboard. On the new benchmark, the earlier deployed hybrid had 7.77% character error rate (CER). In the statistical comparison, revised tier 1 narrowly led on tuning CER (8.4359% versus 8.4369% for v2). [Stage results](PROGRESS.md) · [Data validation](docs/stage_0_data_cleaning.md)
+
+The earlier selection kept **hybrid_final**, which scored 7.9040% on the 1,000 data-validation tuning passages vs 8.0184% for a 560,000-example replacement. [Final decision](results/data_validation/selection.json)
+
+| To inspect | Open |
+|---|---|
+| Original Franco and Arabic paragraphs used for training | [dataset.csv](dataset.csv) |
+| Human-reviewed examples used to check alignment | [Reviewed pairs](franco_egyptian_reviewed.csv) |
+| How the cleaner matches passages, including a known paraphrase | [Cleaning analysis](docs/stage_0_data_cleaning.md) |
+| Examples added and removed by the revised cleaner | [Training-pair comparison](results/data_validation/training_pair_changes.json) |
+| Paired passages used for model selection | [1,000 tuning passages](results/data_validation/tune.tsv) |
+| Scores on the separate 10,000-passage benchmark | [Deployed hybrid benchmark](results/data_validation/incumbent.json) |
+
+## Historical v4 results
 
 Evaluated on **10,000 unbiased held-out sentences** (`results/pairs_v2/dev_eval_10k.tsv`, plus `sim >= 0.92` literal subset `lit_92`), **500 strictly unseen gold test sentences** (`results/pairs_v2/gold_test_500.tsv` — 450 strict 1:1 `review.tsv` pairs + 50 curated `GOLD_EDGE_50` sentences), **195 human-confirmed audit pairs** (`results/pairs/verified_pairs.csv` + `no_lat` pure-Arabic subset), and **61,828 legacy v1 dev passages**:
 
@@ -81,5 +118,6 @@ Supports multi-line paragraphs, atomic shard checkpointing (`--resume`), and aut
 - **Stage Docs:** [Stage 0 Cleaning](docs/stage_0_data_cleaning.md) · [Stage 1 Features](docs/stage_1_features_and_alignment.md) · [Stage 2 Stat LM](docs/stage_2_statistical_lm.md) · [Stage 3 Neural](docs/stage_3_neural_models.md) · [Stage 4 & 5 Hybrid/Repair](docs/stage_4_5_hybrid_and_repair.md) · [Eval & Deployment](docs/evaluation_and_deployment.md)
 - **Data Cleaning & Gold Benchmark:** [Cleaning v2](cleaning/clean_v2.py) · [Phonetics v2](cleaning/phonetics.py) · [Gold Test 500 Builder](modeling/build_gold_test.py) · [Original v1 Cleaner](clean_pairs.py)
 - **Features & Evaluation:** [Features & Aligners](modeling/features.py) · [Metrics & Taxonomy](modeling/metrics.py) · [Evaluation Suite](modeling/eval_suite.py) · [Error Analysis](modeling/error_analysis.py)
-- **Models & Repair:** [Statistical Viterbi+LM (M1)](modeling/models/statistical_lm.py) · [BiGRU+Attention (M2)](modeling/models/seq2seq_rnn.py) · [Transformer (M3)](modeling/models/seq2seq_transformer.py) · [Hybrid Decoder (M4)](modeling/models/hybrid_decoder.py) · [Stage 5 Post-Decode Repair (M5)](modeling/models/repair_stage.py) · [PyTorch Trainer](modeling/train_neural.py)
+- **Models & Repair:** [Statistical Viterbi+LM (M1)](modeling/models/statistical_lm.py) · [BiGRU+Attention (M2)](modeling/models/seq2seq_rnn.py) · [Transformer (M3)](modeling/models/seq2seq_transformer.py) · [Hybrid Decoder (M4)](modeling/models/hybrid_decoder.py) · [Stage 5 Post-Decode Repair (M5)](modeling/models/repair_stage.py) · [Protected Spans](modeling/protected_spans.py) · [PyTorch Trainer](modeling/train_neural.py)
+- **Iterative Optimization (`PLAN.md`):** [Plan](PLAN.md) · [Manifests](iterative/manifests.py) · [Deterministic Scorer](iterative/scorer.py) · [Diagnostics](iterative/diagnose.py) · [Reranker](iterative/reranker.py) · [Runner](iterative/runner.py) · [Experiments](iterative/experiments.py)
 - **Deliverables:** [Submission CLI](predict_submission.py) · [Flask/CLI Demo](demo/app.py) · [Unit Tests](tests/)

@@ -1,0 +1,233 @@
+{
+  "incumbent_id": "r5_ambig_neural_oov_rescue",
+  "incumbent_scores": {
+    "passages": 1000,
+    "linguistic_char_errors": 5549,
+    "linguistic_ref_chars": 97000,
+    "linguistic_cer": 0.057206185567010306,
+    "linguistic_sub": 2957,
+    "linguistic_del": 1677,
+    "linguistic_ins": 915,
+    "protected_char_errors": 0,
+    "full_char_errors": 5549,
+    "full_ref_chars": 97885,
+    "full_cer": 0.056688971752566784,
+    "wer_edits": 2802,
+    "wer_ref_words": 17057,
+    "wer": 0.1642727326024506,
+    "expected_spans": 277,
+    "expected_copy_failures": 13,
+    "passages_with_copy_failure": 7,
+    "missing_spans": 0,
+    "duplicated_spans": 13,
+    "extra_spans": 0,
+    "false_protection_count": 0,
+    "detection_precision": 1.0,
+    "detection_recall": 1.0
+  },
+  "current_round": 6,
+  "status": "tested-candidate plateau",
+  "reproducibility_50_ling_errors": 289,
+  "history": [
+    {
+      "round_id": "round_01",
+      "starting_incumbent": "baseline_hybrid_final",
+      "starting_linguistic_errors": 5700,
+      "outcome": "improved",
+      "winner_id": "r1_reranker_linear",
+      "winner_linguistic_errors": 5612,
+      "candidates": [
+        {
+          "candidate_id": "r1_protected_spans",
+          "status": "completed",
+          "decision": "eligible_improvement",
+          "linguistic_char_errors": 5682
+        },
+        {
+          "candidate_id": "r1_reranker_linear",
+          "status": "completed",
+          "decision": "eligible_improvement",
+          "linguistic_char_errors": 5612
+        },
+        {
+          "candidate_id": "r1_dual_neural_oov",
+          "status": "completed",
+          "decision": "eligible_improvement",
+          "linguistic_char_errors": 5677
+        },
+        {
+          "candidate_id": "r1_wide_beam_ambig",
+          "status": "completed",
+          "decision": "eligible_improvement",
+          "linguistic_char_errors": 5691
+        },
+        {
+          "candidate_id": "r1_repair_depth",
+          "status": "completed",
+          "decision": "rejected_no_strict_improvement",
+          "linguistic_char_errors": 5737
+        }
+      ]
+    },
+    {
+      "round_id": "round_02",
+      "starting_incumbent": "r1_reranker_linear",
+      "starting_linguistic_errors": 5612,
+      "outcome": "improved",
+      "winner_id": "r2_dual_neural_oov",
+      "winner_linguistic_errors": 5588,
+      "candidates": [
+        {
+          "candidate_id": "r2_protected_spans",
+          "status": "completed",
+          "decision": "eligible_improvement",
+          "linguistic_char_errors": 5592
+        },
+        {
+          "candidate_id": "r2_dual_neural_oov",
+          "status": "completed",
+          "decision": "eligible_improvement",
+          "linguistic_char_errors": 5588
+        },
+        {
+          "candidate_id": "r2_wide_beam_ambig",
+          "status": "completed",
+          "decision": "eligible_improvement",
+          "linguistic_char_errors": 5602
+        }
+      ]
+    },
+    {
+      "round_id": "round_03",
+      "starting_incumbent": "r2_dual_neural_oov",
+      "starting_linguistic_errors": 5588,
+      "outcome": "improved",
+      "winner_id": "r3_protected_spans",
+      "winner_linguistic_errors": 5568,
+      "candidates": [
+        {
+          "candidate_id": "r3_protected_spans",
+          "status": "completed",
+          "decision": "eligible_improvement",
+          "linguistic_char_errors": 5568
+        },
+        {
+          "candidate_id": "r3_wide_beam_ambig",
+          "status": "completed",
+          "decision": "eligible_improvement",
+          "linguistic_char_errors": 5574
+        }
+      ]
+    },
+    {
+      "round_id": "round_04",
+      "starting_incumbent": "r3_protected_spans",
+      "starting_linguistic_errors": 5568,
+      "outcome": "budget_exhausted_with_winner",
+      "winner_id": "r4_wide_beam_ambig",
+      "winner_linguistic_errors": 5554,
+      "candidates": [
+        {
+          "candidate_id": "r4_wide_beam_ambig",
+          "status": "completed",
+          "decision": "eligible_improvement",
+          "linguistic_char_errors": 5554
+        }
+      ]
+    },
+    {
+      "round_id": "round_05",
+      "starting_incumbent": "r4_wide_beam_ambig",
+      "starting_linguistic_errors": 5554,
+      "outcome": "improved",
+      "winner_id": "r5_ambig_neural_oov_rescue",
+      "winner_linguistic_errors": 5549,
+      "candidates": [
+        {
+          "candidate_id": "r5_reranker_margin_0",
+          "status": "completed",
+          "decision": "rejected_no_strict_improvement",
+          "linguistic_char_errors": 5556
+        },
+        {
+          "candidate_id": "r5_reranker_margin_035",
+          "status": "completed",
+          "decision": "rejected_no_strict_improvement",
+          "linguistic_char_errors": 5555
+        },
+        {
+          "candidate_id": "r5_neural_weight_up",
+          "status": "completed",
+          "decision": "rejected_no_strict_improvement",
+          "linguistic_char_errors": 5569
+        },
+        {
+          "candidate_id": "r5_ambig_neural_oov_rescue",
+          "status": "completed",
+          "decision": "eligible_improvement",
+          "linguistic_char_errors": 5549
+        },
+        {
+          "candidate_id": "r5_lm_weight_up",
+          "status": "completed",
+          "decision": "rejected_no_strict_improvement",
+          "linguistic_char_errors": 5710
+        }
+      ]
+    },
+    {
+      "round_id": "round_06",
+      "starting_incumbent": "r5_ambig_neural_oov_rescue",
+      "starting_linguistic_errors": 5549,
+      "outcome": "tested-candidate plateau",
+      "winner_id": null,
+      "winner_linguistic_errors": null,
+      "candidates": [
+        {
+          "candidate_id": "r6_reranker_margin_0",
+          "status": "completed",
+          "decision": "rejected_no_strict_improvement",
+          "linguistic_char_errors": 5551
+        },
+        {
+          "candidate_id": "r6_reranker_margin_035",
+          "status": "completed",
+          "decision": "rejected_no_strict_improvement",
+          "linguistic_char_errors": 5550
+        },
+        {
+          "candidate_id": "r6_neural_weight_up",
+          "status": "completed",
+          "decision": "rejected_no_strict_improvement",
+          "linguistic_char_errors": 5561
+        },
+        {
+          "candidate_id": "r6_lm_weight_up",
+          "status": "completed",
+          "decision": "rejected_no_strict_improvement",
+          "linguistic_char_errors": 5705
+        }
+      ]
+    }
+  ],
+  "incumbent_params": {
+    "neural_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/rnn_context_best.pt",
+    "trans_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/transformer_context_best.pt",
+    "best_tune_cer": 0.06007,
+    "elapsed_seconds": 173.67,
+    "lambda_lm": 0.06,
+    "lambda_neural": 0.15,
+    "lambda_trans": 0.12,
+    "ambig_thresh": 0.98,
+    "enable_repair": true,
+    "repair_lm_weight": 0.4,
+    "repair_margin": 0.15,
+    "reranker_path": "/home/thementor/Desktop/project/Nlp Project/results/iterative/models/reranker_v1.json",
+    "repair_cand_limit": 6,
+    "dual_neural_oov": true,
+    "oov_char_topk": 4,
+    "use_protected_spans": true,
+    "beam_width": 12,
+    "ambig_neural_oov_rescue": true
+  }
+}

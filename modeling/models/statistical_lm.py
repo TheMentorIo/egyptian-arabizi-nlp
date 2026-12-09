@@ -68,7 +68,7 @@ def _prune_counter(counter: Counter, min_count: int) -> Counter:
 
 
 def _iter_clean_train_rows(
-    train_path: Path, min_sim: float = 0.75, limit: int | None = None
+    train_path: Path, min_sim: float = 0.75, limit: int | None = None, max_tier: int = 1
 ):
     count = 0
     with train_path.open(encoding="utf-8", newline="") as f:
@@ -83,7 +83,7 @@ def _iter_clean_train_rows(
         for row in reader:
             if len(row) <= max(idx_f, idx_a):
                 continue
-            if idx_tier is not None and row[idx_tier] != "1":
+            if idx_tier is not None and not 1 <= int(row[idx_tier]) <= max_tier:
                 continue
             if idx_sim is not None and float(row[idx_sim]) < min_sim:
                 continue
@@ -196,10 +196,25 @@ class StatisticalLMTransliterator:
             return "," if (prev_digit or next_digit) else "،"
         return {"?": "؟", ";": "؛"}.get(tok, tok)
 
-    def predict(self, text: str, mode: str = "viterbi_lm", beam_width: int = 8) -> str:
+    def predict(
+        self,
+        text: str,
+        mode: str = "viterbi_lm",
+        beam_width: int = 8,
+        use_protected_spans: bool = False,
+    ) -> str:
+        protected_info = None
+        if use_protected_spans:
+            from modeling.protected_spans import mask_protected_spans, restore_protected_spans
+
+            text, p_spans, p_delim = mask_protected_spans(text)
+            if p_spans:
+                protected_info = (p_spans, p_delim, restore_protected_spans)
         text = normalize_mixed_and_digit_tokens(text)
         spans = tokenize_with_spans(text)
         if not spans:
+            if protected_info is not None:
+                return protected_info[2](text, protected_info[0], protected_info[1])[0]
             return text
 
         # Separate word positions vs full span list so formatting/punctuation stays intact.
@@ -212,10 +227,12 @@ class StatisticalLMTransliterator:
                 out.append(self._map_punct(tok, None, None, "", ""))
                 end = e
             out.append(text[end:])
-            return "".join(out)
+            res = "".join(out)
+            return protected_info[2](res, protected_info[0], protected_info[1])[0] if protected_info is not None else res
 
         if mode in ("word_unigram", "char_ngram"):
-            return self._predict_greedy(text, spans, mode)
+            res = self._predict_greedy(text, spans, mode)
+            return protected_info[2](res, protected_info[0], protected_info[1])[0] if protected_info is not None else res
 
         # Build word-level lattice with exact span pointers for reconstruction.
         n_words = len(word_indices)
@@ -332,7 +349,10 @@ class StatisticalLMTransliterator:
                 end_char = e
                 sp_i += 1
         out_parts.append(text[end_char:])
-        return clean_arabic_clitics_and_hyphens("".join(out_parts))
+        res = clean_arabic_clitics_and_hyphens("".join(out_parts))
+        if protected_info is not None:
+            return protected_info[2](res, protected_info[0], protected_info[1])[0]
+        return res
 
     def _predict_greedy(self, text: str, spans: list[tuple[int, int, str, bool]], mode: str) -> str:
         out_parts: list[str] = []
@@ -420,6 +440,7 @@ def train_statistical_lm(
     resume: bool = True,
     min_sim: float = 0.75,
     limit: int | None = None,
+    max_tier: int = 1,
 ) -> StatisticalLMTransliterator:
     """Train resumable full-corpus StatisticalLMTransliterator."""
     started = time.monotonic()
@@ -430,7 +451,7 @@ def train_statistical_lm(
 
     import gc
 
-    stream = _iter_clean_train_rows(train_path, min_sim=min_sim, limit=limit)
+    stream = _iter_clean_train_rows(train_path, min_sim=min_sim, limit=limit, max_tier=max_tier)
     ctx = multiprocessing.get_context("fork")
     pool = ctx.Pool(workers) if workers > 1 else None
     chunk_idx = 0

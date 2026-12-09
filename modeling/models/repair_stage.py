@@ -23,11 +23,15 @@ class PostDecodeRepairer:
         lm_weight: float = 0.25,
         repair_margin: float = 0.45,
         skel_weight: float = 2.5,
+        cand_limit: int = 5,
+        reranker=None,
     ):
         self.stat = stat_model
         self.lm_weight = lm_weight
         self.repair_margin = repair_margin
         self.skel_weight = skel_weight
+        self.cand_limit = cand_limit
+        self.reranker = reranker
 
     def _bi_trigram_score(self, w_l2: str, w_l1: str, cand: str, w_r1: str, w_r2: str) -> float:
         score = self.stat.lm_logp(w_l2, w_l1, cand)
@@ -60,6 +64,8 @@ class PostDecodeRepairer:
         chosen_segments: list[tuple[int, int, str]],
         breaks_after: list[bool],
         neural_scores: dict[tuple[int, str], float] | None = None,
+        rnn_rel_scores: dict[tuple[int, str], float] | None = None,
+        trans_rel_scores: dict[tuple[int, str], float] | None = None,
     ) -> list[tuple[int, int, str]]:
         """Repair decoded segments using full left+right Arabic LM context and phonetic guards."""
         if not chosen_segments:
@@ -112,6 +118,8 @@ class PostDecodeRepairer:
 
         # Pass B: Left+Right bidirectional LM contextual rescoring on ambiguous lexicon segments
         n_scores = neural_scores or {}
+        r_rel = rnn_rel_scores or {}
+        t_rel = trans_rel_scores or {}
         for idx, (sk, ek, cur_em) in enumerate(segs):
             if cur_em in ("ل", "لل", "ب", "ف", "ك", "و", "ال", "وال", "بال", "في ال", "على ال"):
                 continue
@@ -131,20 +139,29 @@ class PostDecodeRepairer:
             r1 = "</s>" if idx + 1 >= n_segs or breaks_after[ek - 1] else ar_list[idx + 1]
             r2 = "</s>" if idx + 2 >= n_segs or breaks_after[ek - 1] or breaks_after[segs[idx + 1][1] - 1] else ar_list[idx + 2]
 
-            cand_map = {ar_w: lp for ar_w, lp in lex_cands[:5]}
+            top_slice = lex_cands[: self.cand_limit]
+            cand_map = {ar_w: lp for ar_w, lp in top_slice}
             if cur_em not in cand_map:
                 continue
 
             cur_sdist = self._skeleton_norm_dist(fp, cur_em)
-            cur_score = (
-                cand_map[cur_em]
-                + self.lm_weight * self._bi_trigram_score(l2, l1, cur_em, r1, r2)
-                - self.skel_weight * cur_sdist
-                + n_scores.get((sk, cur_em), 0.0)
-            )
+            top1_w = lex_cands[0][0]
+            if self.reranker is not None:
+                cur_score = self.reranker.score(
+                    self.stat, fp, cur_em, cand_map[cur_em], cur_em == top1_w,
+                    l2, l1, r1, r2, cur_sdist,
+                    r_rel.get((sk, cur_em), 0.0), t_rel.get((sk, cur_em), 0.0),
+                )
+            else:
+                cur_score = (
+                    cand_map[cur_em]
+                    + self.lm_weight * self._bi_trigram_score(l2, l1, cur_em, r1, r2)
+                    - self.skel_weight * cur_sdist
+                    + n_scores.get((sk, cur_em), 0.0)
+                )
             best_w = cur_em
             best_sc = cur_score
-            for cand_w, lex_lp in lex_cands[:5]:
+            for cand_w, lex_lp in top_slice:
                 if cand_w == cur_em or LATIN_RE.search(cand_w) or " " in cand_w and " " not in fp:
                     continue
                 if cand_w.startswith("و") and not cur_em.startswith("و") and not fp.startswith(("w", "o", "u", "v")):
@@ -152,12 +169,19 @@ class PostDecodeRepairer:
                 sdist = self._skeleton_norm_dist(fp, cand_w)
                 if sdist > cur_sdist + 0.25:
                     continue
-                sc = (
-                    lex_lp
-                    + self.lm_weight * self._bi_trigram_score(l2, l1, cand_w, r1, r2)
-                    - self.skel_weight * sdist
-                    + n_scores.get((sk, cand_w), 0.0)
-                )
+                if self.reranker is not None:
+                    sc = self.reranker.score(
+                        self.stat, fp, cand_w, lex_lp, cand_w == top1_w,
+                        l2, l1, r1, r2, sdist,
+                        r_rel.get((sk, cand_w), 0.0), t_rel.get((sk, cand_w), 0.0),
+                    )
+                else:
+                    sc = (
+                        lex_lp
+                        + self.lm_weight * self._bi_trigram_score(l2, l1, cand_w, r1, r2)
+                        - self.skel_weight * sdist
+                        + n_scores.get((sk, cand_w), 0.0)
+                    )
                 if sc > best_sc:
                     best_sc = sc
                     best_w = cand_w

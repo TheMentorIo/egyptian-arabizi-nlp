@@ -5,6 +5,8 @@
 
 ---
 
+For the current experiment, start with the [dataset-only stages](#dataset-only-experiment--8-december-2026) and [validation results](#model-validation-on-the-frozen-benchmark). Earlier model releases follow below.
+
 ## Phase Checklist
 
 - [x] **Phase 0 — Environment, Scaffolding & Progress Tracking** *(2026-11-28)*
@@ -109,3 +111,101 @@
 .venv/bin/python modeling/error_analysis.py
 ```
 *(Skips completed `submission.csv.shards/chunk_XXXX.done` shards and verifies ID/row integrity on merge.)*
+
+## Dataset-only experiment — 8 December 2026
+
+- Raw profile and ID reconciliation passed on 542,947 records. Fixed a cleaner fallback that assigned unknown IDs to training. Fixed a test-fixture run overwriting the production statistics summary.
+- Frozen source-group benchmark built. The new tune/evaluation samples have zero shared source groups or exact normalized source passages. Kept the current deployed model and historical results available.
+- Cleaning pilot compares the same 300 training documents before and after each rule change. Intermediate number filtering removed correct Arabizi examples and was revised. The full-data and model gates use separate experiment outputs under `results/data_validation/`.
+- Stages 3–4: final pilot (300 documents) produced 5,691 pairs. Complete candidate build reconstructed 9,476,206 pairs and published 8,885,648 training pairs after isolation/deduplication. Confirmed all v2 comparison rows against the original CSV. A targeted check of local realignments found both a recovered match (2244) and a paraphrase (443).
+- Stage 5: evaluating longer passages exposed a 127-position input exceeding the saved Transformer’s 96-position sinusoidal buffer. Extended inference positions analytically and kept the checkpoint buffer compatible. Verified on the saved Transformer and in the test suite. Candidate release and model comparisons run in isolation from the existing demo.
+- Long-input fix verified against the promoted Transformer checkpoint with 24- and 127-position inputs. The full suite passed 46 tests, and the later interruption/resume release test also passed. Statistical comparison started with the same 0.58 minimum similarity for all three arms; the original trainer's default tier-1 filter would otherwise silently exclude tier 2. The final tuning scores and deployment decision appear below.
+- Independent release validation passed. The 8,885,648 training passages cover 496,372 original IDs. Measured cross-partition passage overlap was zero. Rebuilding the split independently reproduced the source manifest and both benchmark files byte for byte.
+
+### Model validation on the frozen benchmark
+
+The statistical model trained on revised tier 1 had 8.4359% tuning CER, compared with 8.4369% on v2 and 8.4673% on revised tiers 1 and 2. The 0.001 percentage-point lead over v2 selected the training policy under the preset rule. This margin gives little evidence of a practical quality difference. [Policy scores](results/data_validation/policy_comparison.json)
+
+On the same 1,000 tuning passages, the deployed hybrid scored 7.9040% CER. Training the replacement RNN on the first 140,000 word examples gave 8.0509%. Balancing 140,000 examples by document gave 8.0540%. Both runs kept the same statistical policy and Transformer. [Neural comparison](results/data_validation/neural_comparison.json)
+
+On the 10,000 held-out passages, the deployed hybrid scored 7.77% CER, 20.91% word error rate and 13.14% exact passage match. Its CER reached 22.83% on the 845 lower-similarity passages. These results use the new benchmark. The historical 6.42% figure uses a different sample. The release comparison and validation suite passed all 49 tests. [Held-out scores](results/data_validation/incumbent.json)
+
+### Completed dataset-only model comparison
+
+| Experiment | Tune CER |
+|---|---:|
+| Statistical v2 | 8.44% |
+| Statistical revised_1 | 8.44% |
+| Statistical revised_1_2 | 8.47% |
+| Hybrid incumbent | 7.90% |
+| Hybrid first_140k | 8.05% |
+| Hybrid balanced_140k | 8.05% |
+| Hybrid balanced_560k | 8.02% |
+
+The existing **hybrid_final** won on tuning CER (7.9040%). Increasing the document-balanced sample from 140,000 to 560,000 word examples reduced tuning CER from 8.0540% to 8.0184%. The existing hybrid therefore supplies the held-out result of 7.7744%. The post-selection submission check verified Arabic output, preserved IDs and blank-line placement. All 49 regression tests passed.
+
+---
+
+## Phase 9 — Controlled Iterative Optimization & Protected-Span Decoding (`PLAN.md`)
+
+Executed with frozen splits (`train.tsv`: `8,884,109` rows, `dev_tune_1k.tsv`: `1,000` rows, `dev_eval_10k.tsv`: `10,000` rows; `0` train/tune and `0` train/heldout overlaps in [split_audit.json](results/iterative/manifests/split_audit.json)) under seed `261128`, optimizing integer **`linguistic_char_errors`** on `tune_1k` before touching `heldout_10k` once.
+
+### Headline Before/After Comparison
+
+| Split | Metric | Baseline (`baseline_hybrid_final`) | Promoted (`r5_ambig_neural_oov_rescue`) | Delta |
+|---|---|---:|---:|---:|
+| **`tune_1k`** (`1,000`) | Linguistic char errors | `5,700` (`5.876%` CER) | **`5,549`** (`5.721%` CER) | **`-151`** (`-0.156%`) |
+| `tune_1k` | Protected char errors | `180` | **`0`** | `-180` |
+| `tune_1k` | Full-passage char errors / CER | `5,880` (`6.007%`) | **`5,549`** (`5.669%`) | `-331` (`-0.338%`) |
+| `tune_1k` | WER | `16.86%` (`2,876/17,057`) | **`16.43%`** (`2,802/17,057`) | `-0.43%` |
+| `tune_1k` | Expected copy failures (missing / dup) | `24` (`11` / `13`) | **`13`** (`0` / `13`) | `-11` (`-11` / `0`) |
+| `tune_1k` | False protection count | `0` | `0` | `0` |
+| **`heldout_10k`** (`10,000`) | Linguistic char errors | `60,603` (`6.309%` CER) | **`59,608`** (`6.205%` CER) | **`-995`** (`-0.104%`) |
+| `heldout_10k` | Protected char errors | `1,594` | **`11`** | `-1,583` |
+| `heldout_10k` | Full-passage char errors / CER | `62,197` (`6.416%`) | **`59,619`** (`6.150%`) | `-2,578` (`-0.266%`) |
+| `heldout_10k` | WER | `17.674%` (`29,789/168,548`) | **`17.367%`** (`29,272/168,548`) | `-0.307%` |
+| `heldout_10k` | Expected copy failures (missing / dup) | `329` (`196` / `133`) | **`138`** (`0` / `138`) | `-191` (`-196` / `+5`) |
+| `heldout_10k` | False protection count | `0` | `0` | `0` |
+
+- **Paired bootstrap significance (`heldout_10k`, `n_boot=2,000`, `seed=261128`):** observed linguistic CER difference `-0.1036%`, **95% CI `[-0.1218%, -0.0854%]`**, **`P(winner better) = 1.000`**.
+- **Promotion decision:** `promote_winner` (all 3 gates passed: `linguistic_strictly_decreased=true`, `copy_failures_non_increasing=true`, `false_protection_non_increasing=true`). Promoted config written to [hybrid_config.json](results/models/hybrid_config.json) + `results/models/reranker_v1.json`; pre-change rollback snapshot preserved at `results/iterative/snapshots/baseline_hybrid_final/`.
+
+### Round-by-Round Progression (`tune_1k`, Primary = `linguistic_char_errors`)
+
+1. **Train-only reranker (`iterative/reranker.py`):** Trained on `25,000` disjoint `train.tsv` examples (`93,213` pairwise comparisons, `pairwise_train_acc=0.9546`; saved in [reranker_v1.json](results/models/reranker_v1.json)).
+2. **Baseline diagnosis (`round_01`):** `5,700` ling errors, `oracle_candidate_coverage = 589/873 (67.47%)` → prioritized `contextual_reranker`.
+3. **Round Progression (Strict Improvement Required):**
+
+| Round | Candidate ID | Factor Changed | Ling Errors | Delta | Full Errors | Decision / Outcome |
+|---|---|---|---:|---:|---:|---|
+| 1 | **`r1_reranker_linear`** | `reranker_v1 + repair_cand_limit=6 + repair_margin=0.15` | **5,612** | **-88** | 5,793 | **Winner (Round 1)** |
+| 1 | `r1_dual_neural_oov` | `dual_neural_oov=True + oov_char_topk=4` | 5,677 | -23 | 5,857 | Eligible (2nd) |
+| 1 | `r1_protected_spans` | `use_protected_spans=True` | 5,682 | -18 | 5,682 | Eligible (3rd) |
+| 1 | `r1_wide_beam_ambig` | `beam_width=12 + ambig_thresh=0.98` | 5,691 | -9 | 5,871 | Eligible (4th) |
+| 1 | `r1_repair_depth` | `repair_lm_weight=0.55 + repair_margin=0.35 + repair_cand_limit=6` | 5,737 | +37 | 5,918 | Rejected (worse than incumbent) |
+| 2 | **`r2_dual_neural_oov`** | `dual_neural_oov=True + oov_char_topk=4` | **5,588** | **-24** | 5,769 | **Winner (Round 2)** |
+| 2 | `r2_protected_spans` | `use_protected_spans=True` | 5,592 | -20 | 5,592 | Eligible (2nd) |
+| 2 | `r2_wide_beam_ambig` | `beam_width=12 + ambig_thresh=0.98` | 5,602 | -10 | 5,783 | Eligible (3rd) |
+| 3 | **`r3_protected_spans`** | `use_protected_spans=True` | **5,568** | **-20** | **5,568** | **Winner (Round 3)** |
+| 3 | `r3_wide_beam_ambig` | `beam_width=12 + ambig_thresh=0.98` | 5,574 | -14 | 5,755 | Eligible (2nd) |
+| 4 | **`r4_wide_beam_ambig`** | `beam_width=12 + ambig_thresh=0.98` | **5,554** | **-14** | **5,554** | **Winner (Round 4)** |
+| 5 | **`r5_ambig_neural_oov_rescue`** | `ambig_neural_oov_rescue=True` | **5,549** | **-5** | **5,549** | **Winner (Round 5)** |
+| 5 | `r5_reranker_margin_035` | `repair_margin=0.35` | 5,555 | +1 | 5,555 | Rejected (no improvement) |
+| 5 | `r5_reranker_margin_0` | `repair_margin=0.0` | 5,556 | +2 | 5,556 | Rejected (no improvement) |
+| 5 | `r5_neural_weight_up` | `lambda_neural=0.25 + lambda_trans=0.20` | 5,569 | +15 | 5,569 | Rejected (no improvement) |
+| 5 | `r5_lm_weight_up` | `lambda_lm=0.10` | 5,710 | +156 | 5,710 | Rejected (no improvement) |
+| 6 | `r6_reranker_margin_035` | `repair_margin=0.35` | 5,550 | +1 | 5,550 | Rejected (`tested-candidate plateau`) |
+| 6 | `r6_reranker_margin_0` | `repair_margin=0.0` | 5,551 | +2 | 5,551 | Rejected (`tested-candidate plateau`) |
+| 6 | `r6_neural_weight_up` | `lambda_neural=0.25 + lambda_trans=0.20` | 5,561 | +12 | 5,561 | Rejected (`tested-candidate plateau`) |
+| 6 | `r6_lm_weight_up` | `lambda_lm=0.10` | 5,705 | +156 | 5,705 | Rejected (`tested-candidate plateau`) |
+
+- **Stopping reason:** `tested-candidate plateau` in `round_06` (`state.json` verified) after Round 5 won with `r5_ambig_neural_oov_rescue` (`5,549`) and all 4 remaining single-factor candidates in Round 6 failed to beat `5,549`.
+
+### Representative Observed Examples (`tune_1k` Diagnosis)
+- **Fixed / Improved:** ID `188157` (`alpanthywn ... 24 ywlyw 2013، 3:49 sba7'an`) reduced `ling_errors` from `6` to `4` (`البنثيون` -> `البانثيون`) while preserving `2013، 3:49` identically; ID `536952` (`1. El ma9'al el r2eesi: https://www.psychologytoday.com/...`) preserved the URL and produced `0` linguistic errors.
+- **Residual Limitations:** `52.7%` (`2,926 / 5,549`) of remaining `tune_1k` errors remain candidate-ranking choices (`400045` `el 3'olad -> الولاد` vs ref `المجلد`; `112599` standalone `x` -> `ك` vs `×`); `8.9%` (`496 / 5,549`) stem from noisy/paraphrase training-alignment references (`124650` `35 sana` -> `35 سنة` vs ref `35 ثانية`; `158733` `mnm` typo vs `ممكن`); and `13` `tune_1k` / `138` `heldout_10k` copy-failure flags occur where a short protected number/year legitimately repeats in a passage (`duplicated_spans`, `missing_spans = 0`).
+
+**Rollback command:**
+```sh
+cp results/iterative/snapshots/baseline_hybrid_final/hybrid_config.json results/models/hybrid_config.json
+```

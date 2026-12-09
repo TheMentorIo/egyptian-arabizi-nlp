@@ -1,0 +1,34 @@
+{
+  "round_id": "round_04",
+  "queue": [
+    {
+      "round_id": "round_04",
+      "candidate_id": "r4_wide_beam_ambig",
+      "parent_id": "r3_protected_spans",
+      "hypothesis": "Expand Viterbi beam_width=12 and raise ambig_thresh=0.98 so borderline ambiguous words receive contextual neural scoring.",
+      "factor_changed": "beam_width=12 + ambig_thresh=0.98",
+      "params": {
+        "neural_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/rnn_context_best.pt",
+        "trans_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/transformer_context_best.pt",
+        "best_tune_cer": 0.06007,
+        "elapsed_seconds": 173.67,
+        "lambda_lm": 0.06,
+        "lambda_neural": 0.15,
+        "lambda_trans": 0.12,
+        "ambig_thresh": 0.98,
+        "enable_repair": true,
+        "repair_lm_weight": 0.4,
+        "repair_margin": 0.15,
+        "reranker_path": "/home/thementor/Desktop/project/Nlp Project/results/iterative/models/reranker_v1.json",
+        "repair_cand_limit": 6,
+        "dual_neural_oov": true,
+        "oov_char_topk": 4,
+        "use_protected_spans": true,
+        "beam_width": 12
+      },
+      "builder_ref": "decoder_search",
+      "changed_components_count": 1,
+      "seed": 261128
+    }
+  ]
+}

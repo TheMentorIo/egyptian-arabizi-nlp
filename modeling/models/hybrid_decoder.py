@@ -47,6 +47,13 @@ class HybridTransliterator:
         enable_repair: bool = True,
         repair_lm_weight: float = 0.25,
         repair_margin: float = 0.45,
+        use_protected_spans: bool = False,
+        beam_width: int = 8,
+        dual_neural_oov: bool = False,
+        oov_char_topk: int = 2,
+        repair_cand_limit: int = 5,
+        ambig_neural_oov_rescue: bool = False,
+        reranker=None,
     ):
         self.stat = stat_model
         self.neural = neural_model
@@ -55,8 +62,17 @@ class HybridTransliterator:
         self.lambda_trans = lambda_trans
         self.ambig_thresh = ambig_thresh
         self.enable_repair = enable_repair
+        self.use_protected_spans = use_protected_spans
+        self.beam_width = beam_width
+        self.dual_neural_oov = dual_neural_oov
+        self.oov_char_topk = oov_char_topk
+        self.ambig_neural_oov_rescue = ambig_neural_oov_rescue
         self.repairer = PostDecodeRepairer(
-            stat_model, lm_weight=repair_lm_weight, repair_margin=repair_margin
+            stat_model,
+            lm_weight=repair_lm_weight,
+            repair_margin=repair_margin,
+            cand_limit=repair_cand_limit,
+            reranker=reranker,
         )
 
     @classmethod
@@ -65,6 +81,7 @@ class HybridTransliterator:
         stat_path: Path = PROJECT / "results/models/statistical_lm.pkl.gz",
         neural_ckpt: Path | None = None,
         config_path: Path = PROJECT / "results/models/hybrid_config.json",
+        trans_ckpt: Path | None = None,
     ) -> "HybridTransliterator":
         stat = StatisticalLMTransliterator.load(stat_path)
         cfg = {}
@@ -81,10 +98,17 @@ class HybridTransliterator:
         neural = NeuralSentenceTransliterator.from_checkpoint(neural_ckpt)
 
         trans_model = None
-        trans_ckpt_str = cfg.get("trans_ckpt")
-        if trans_ckpt_str and Path(trans_ckpt_str).exists() and cfg.get("lambda_trans", 0.0) > 0:
+        trans_ckpt_str = trans_ckpt or cfg.get("trans_ckpt")
+        if trans_ckpt_str and Path(trans_ckpt_str).exists() and (cfg.get("lambda_trans", 0.0) > 0 or cfg.get("dual_neural_oov", False) or cfg.get("reranker_path")):
             if Path(trans_ckpt_str).resolve() != Path(neural_ckpt).resolve():
                 trans_model = NeuralSentenceTransliterator.from_checkpoint(Path(trans_ckpt_str))
+
+        reranker = None
+        reranker_str = cfg.get("reranker_path")
+        if reranker_str and Path(reranker_str).exists():
+            from iterative.reranker import LinearContextualReranker
+
+            reranker = LinearContextualReranker.load(Path(reranker_str))
 
         return cls(
             stat_model=stat,
@@ -96,6 +120,13 @@ class HybridTransliterator:
             enable_repair=cfg.get("enable_repair", True),
             repair_lm_weight=cfg.get("repair_lm_weight", 0.25),
             repair_margin=cfg.get("repair_margin", 0.45),
+            use_protected_spans=cfg.get("use_protected_spans", False),
+            beam_width=cfg.get("beam_width", 8),
+            dual_neural_oov=cfg.get("dual_neural_oov", False),
+            oov_char_topk=cfg.get("oov_char_topk", 2),
+            repair_cand_limit=cfg.get("repair_cand_limit", 5),
+            ambig_neural_oov_rescue=cfg.get("ambig_neural_oov_rescue", False),
+            reranker=reranker,
         )
 
     def _ctx_key(self, words: list[str], k: int) -> str:
@@ -135,9 +166,11 @@ class HybridTransliterator:
                 ctx_by_k[k] = ctx_key
                 if is_oov:
                     oov_queries.append(ctx_key)
-                    for cw, _ in self.stat.char_candidates(w, top_k=2):
+                    for cw, _ in self.stat.char_candidates(w, top_k=self.oov_char_topk):
                         score_pairs.append((ctx_key, cw))
                 elif cands:
+                    if self.ambig_neural_oov_rescue and cands[0][1] < -0.6:
+                        oov_queries.append(ctx_key)
                     for ar_w, _ in cands[:6]:
                         score_pairs.append((ctx_key, ar_w))
         return sent, spans, word_indices, words, ctx_by_k, oov_queries, score_pairs
@@ -152,8 +185,10 @@ class HybridTransliterator:
         preds_map: dict[str, str],
         score_map: dict[tuple[str, str], float],
         trans_score_map: dict[tuple[str, str], float],
-        beam_width: int = 8,
+        trans_preds_map: dict[str, str] | None = None,
+        beam_width: int | None = None,
     ) -> str:
+        bw = self.beam_width if beam_width is None else beam_width
         if not spans:
             return text
         if not word_indices:
@@ -194,21 +229,33 @@ class HybridTransliterator:
         states: list[list[tuple[float, str, str, int, int, str]]] = [[] for _ in range(n_words + 1)]
         states[0].append((0.0, "<s>", "<s>", -1, -1, ""))
         neural_rel_scores: dict[tuple[int, str], float] = {}
+        rnn_rel_scores: dict[tuple[int, str], float] = {}
+        trans_rel_scores: dict[tuple[int, str], float] = {}
 
         for k in range(n_words):
             cur_beam = states[k]
             if not cur_beam:
                 continue
             cur_beam.sort(key=lambda x: x[0], reverse=True)
-            cur_beam = cur_beam[:beam_width]
+            cur_beam = cur_beam[:bw]
             states[k] = cur_beam
 
             orig_tok = spans[word_indices[k]][2]
-            cands_1, rel_map_k = self._hybrid_word_candidates(
-                words[k], orig_tok, ctx_by_k.get(k), preds_map, score_map, trans_score_map
+            cands_1, rel_map_k, rnn_k, tr_k = self._hybrid_word_candidates(
+                words[k],
+                orig_tok,
+                ctx_by_k.get(k),
+                preds_map,
+                score_map,
+                trans_score_map,
+                trans_preds_map=trans_preds_map,
             )
             for ar_w, nrel in rel_map_k.items():
                 neural_rel_scores[(k, ar_w)] = nrel
+            for ar_w, rval in rnn_k.items():
+                rnn_rel_scores[(k, ar_w)] = rval
+            for ar_w, tval in tr_k.items():
+                trans_rel_scores[(k, ar_w)] = tval
 
             if k < n_words - 1 and is_hyphen_merge[k] and LATIN_RE.search(words[k]):
                 bound_pref = PROCLITIC_AR_PREFIXES[words[k]][0]
@@ -258,7 +305,12 @@ class HybridTransliterator:
 
         if self.enable_repair:
             chosen_segments = self.repairer.repair_segments(
-                words, chosen_segments, breaks_after, neural_scores=neural_rel_scores
+                words,
+                chosen_segments,
+                breaks_after,
+                neural_scores=neural_rel_scores,
+                rnn_rel_scores=rnn_rel_scores,
+                trans_rel_scores=trans_rel_scores,
             )
 
         word_span_lookup = {sp_i: w_k for w_k, sp_i in enumerate(word_indices)}
@@ -297,47 +349,74 @@ class HybridTransliterator:
         preds_map: dict[str, str],
         score_map: dict[tuple[str, str], float],
         trans_score_map: dict[tuple[str, str], float] | None = None,
-    ) -> tuple[list[tuple[str, float]], dict[str, float]]:
+        trans_preds_map: dict[str, str] | None = None,
+    ) -> tuple[list[tuple[str, float]], dict[str, float], dict[str, float], dict[str, float]]:
         if not LATIN_RE.search(word):
-            return [(orig_tok, 0.0)], {}
+            return [(orig_tok, 0.0)], {}, {}, {}
         cands = self.stat.lexicon.get(word)
         n_pred = preds_map.get(ctx_key, "") if ctx_key else ""
+        t_pred = (trans_preds_map or {}).get(ctx_key, "") if ctx_key else ""
         t_map = trans_score_map or {}
 
         if cands:
             rel_out: dict[str, float] = {}
-            if ctx_key and (self.lambda_neural > 0 or (self.trans_neural is not None and self.lambda_trans > 0)):
-                top_c = cands[:6]
+            rnn_rel_out: dict[str, float] = {}
+            tr_rel_out: dict[str, float] = {}
+            need_nn = self.lambda_neural > 0 or self.repairer.reranker is not None
+            need_tr = self.trans_neural is not None and (self.lambda_trans > 0 or self.repairer.reranker is not None)
+            if ctx_key and (need_nn or need_tr):
+                top_c = list(cands[:6])
+                if (
+                    self.ambig_neural_oov_rescue
+                    and n_pred
+                    and ARABIC_RE.search(n_pred)
+                    and not LATIN_RE.search(n_pred)
+                    and top_c
+                    and top_c[0][1] < -0.6
+                    and n_pred not in {w for w, _ in top_c}
+                ):
+                    top_c.append((n_pred, min(top_c[-1][1], -2.2)))
+                top_set = {w for w, _ in top_c}
                 raw_nn = [score_map.get((ctx_key, ar_w), -5.0) for ar_w, _ in top_c]
                 max_nn = max(raw_nn) if raw_nn else 0.0
                 raw_tr = [t_map.get((ctx_key, ar_w), -5.0) for ar_w, _ in top_c]
                 max_tr = max(raw_tr) if raw_tr else 0.0
                 rescored = []
                 for (ar_w, lex_lp), nn_lp, tr_lp in zip(top_c, raw_nn, raw_tr):
-                    rel_nn = max(-4.0, nn_lp - max_nn) if self.lambda_neural > 0 else 0.0
-                    rel_tr = max(-4.0, tr_lp - max_tr) if (self.trans_neural is not None and self.lambda_trans > 0) else 0.0
-                    bonus = self.lambda_neural * rel_nn + self.lambda_trans * rel_tr
+                    rel_nn = max(-4.0, nn_lp - max_nn) if need_nn else 0.0
+                    rel_tr = max(-4.0, tr_lp - max_tr) if need_tr else 0.0
+                    rnn_rel_out[ar_w] = rel_nn
+                    tr_rel_out[ar_w] = rel_tr
+                    bonus = (
+                        (self.lambda_neural * rel_nn if self.lambda_neural > 0 else 0.0)
+                        + (self.lambda_trans * rel_tr if (self.trans_neural is not None and self.lambda_trans > 0) else 0.0)
+                    )
                     rel_out[ar_w] = bonus
                     rescored.append((ar_w, lex_lp + bonus))
                 for ar_w, lex_lp in cands[6:]:
+                    if ar_w in top_set:
+                        continue
                     tail_pen = -2.5 * (self.lambda_neural + self.lambda_trans)
                     rescored.append((ar_w, lex_lp + tail_pen))
-                return rescored, rel_out
-            return list(cands), rel_out
+                return rescored, rel_out, rnn_rel_out, tr_rel_out
+            return list(cands), rel_out, rnn_rel_out, tr_rel_out
 
-        # OOV word: combine neural greedy prediction + char n-gram candidates via LM + relative neural score
+        # OOV word: combine neural greedy prediction(s) + char n-gram candidates via LM + relative neural score
         oov: list[tuple[str, float]] = []
         seen: set[str] = set()
         if n_pred and ARABIC_RE.search(n_pred) and not LATIN_RE.search(n_pred):
             oov.append((n_pred, -0.25))
             seen.add(n_pred)
-        for cw, clp in self.stat.char_candidates(word, top_k=2):
+        if self.dual_neural_oov and t_pred and ARABIC_RE.search(t_pred) and not LATIN_RE.search(t_pred) and t_pred not in seen:
+            oov.append((t_pred, -0.35 if oov else -0.25))
+            seen.add(t_pred)
+        for cw, clp in self.stat.char_candidates(word, top_k=self.oov_char_topk):
             if cw not in seen:
                 base_lp = -0.55 if oov else clp
                 oov.append((cw, base_lp))
                 seen.add(cw)
         if not oov:
-            return [(orig_tok, 0.0)], {}
+            return [(orig_tok, 0.0)], {}, {}, {}
         if ctx_key and self.lambda_neural > 0 and len(oov) > 1:
             raw_nn = [score_map.get((ctx_key, ar_w), -5.0) for ar_w, _ in oov]
             max_nn = max(raw_nn)
@@ -345,13 +424,26 @@ class HybridTransliterator:
                 (ar_w, lp + 0.5 * self.lambda_neural * max(-4.0, nn_lp - max_nn))
                 for (ar_w, lp), nn_lp in zip(oov, raw_nn)
             ]
-        return oov, {}
+        return oov, {}, {}, {}
 
     def predict_batch(self, sentences: list[str], batch_size: int = 256) -> list[str]:
+        masked_meta: list[tuple[list, tuple[str, str]] | None] = []
+        working_sentences: list[str] = []
+        if self.use_protected_spans:
+            from modeling.protected_spans import mask_protected_spans, restore_protected_spans
+
+            for orig_sent in sentences:
+                masked, p_spans, p_delim = mask_protected_spans(orig_sent)
+                working_sentences.append(masked)
+                masked_meta.append((p_spans, p_delim) if p_spans else None)
+        else:
+            working_sentences = list(sentences)
+            masked_meta = [None] * len(sentences)
+
         parsed = []
         all_oov_queries: list[str] = []
         all_score_pairs: list[tuple[str, str]] = []
-        for orig_sent in sentences:
+        for orig_sent in working_sentences:
             sent, spans, word_indices, words, ctx_by_k, oov_q, s_pairs = (
                 self._collect_queries_for_sentence(orig_sent)
             )
@@ -364,13 +456,31 @@ class HybridTransliterator:
             if all_oov_queries
             else {}
         )
+        trans_preds_map = (
+            self.trans_neural.predict_batch_inputs(all_oov_queries, batch_size=batch_size)
+            if (all_oov_queries and self.dual_neural_oov and self.trans_neural is not None)
+            else {}
+        )
         # Also score OOV neural predictions alongside char candidates for uniform comparison
         for sent, _, _, words, ctx_by_k in parsed:
             del sent
             for k, ctx_key in ctx_by_k.items():
-                if self.stat.lexicon.get(words[k]) is None:
+                cands = self.stat.lexicon.get(words[k])
+                if cands is None:
                     n_pred = preds_map.get(ctx_key, "")
                     if n_pred and ARABIC_RE.search(n_pred) and not LATIN_RE.search(n_pred):
+                        all_score_pairs.append((ctx_key, n_pred))
+                    t_pred = trans_preds_map.get(ctx_key, "")
+                    if t_pred and ARABIC_RE.search(t_pred) and not LATIN_RE.search(t_pred):
+                        all_score_pairs.append((ctx_key, t_pred))
+                elif self.ambig_neural_oov_rescue and cands[0][1] < -0.6:
+                    n_pred = preds_map.get(ctx_key, "")
+                    if (
+                        n_pred
+                        and ARABIC_RE.search(n_pred)
+                        and not LATIN_RE.search(n_pred)
+                        and n_pred not in {w for w, _ in cands[:6]}
+                    ):
                         all_score_pairs.append((ctx_key, n_pred))
 
         score_map = (
@@ -380,15 +490,25 @@ class HybridTransliterator:
         )
         trans_score_map = (
             self.trans_neural.score_candidates_batch(all_score_pairs, batch_size=batch_size)
-            if (all_score_pairs and self.trans_neural is not None and self.lambda_trans > 0)
+            if (all_score_pairs and self.trans_neural is not None and (self.lambda_trans > 0 or self.repairer.reranker is not None))
             else {}
         )
-        return [
+        decoded = [
             self._decode_one(
-                sent, spans, w_idx, words, ctx_by_k, preds_map, score_map, trans_score_map
+                sent, spans, w_idx, words, ctx_by_k, preds_map, score_map, trans_score_map, trans_preds_map=trans_preds_map
             )
             for sent, spans, w_idx, words, ctx_by_k in parsed
         ]
+        if self.use_protected_spans:
+            out: list[str] = []
+            for pred, meta in zip(decoded, masked_meta):
+                if meta is None:
+                    out.append(pred)
+                else:
+                    restored, _ = restore_protected_spans(pred, meta[0], meta[1])
+                    out.append(restored)
+            return out
+        return decoded
 
     def predict(self, sentence: str) -> str:
         return self.predict_batch([sentence])[0]

@@ -1,0 +1,337 @@
+{
+  "round_id": "round_04",
+  "incumbent_id": "r3_protected_spans",
+  "scores": {
+    "passages": 1000,
+    "linguistic_char_errors": 5568,
+    "linguistic_ref_chars": 97000,
+    "linguistic_cer": 0.0574020618556701,
+    "linguistic_sub": 2967,
+    "linguistic_del": 1665,
+    "linguistic_ins": 936,
+    "protected_char_errors": 0,
+    "full_char_errors": 5568,
+    "full_ref_chars": 97885,
+    "full_cer": 0.05688307708024723,
+    "wer_edits": 2811,
+    "wer_ref_words": 17057,
+    "wer": 0.16480037521252272,
+    "expected_spans": 277,
+    "expected_copy_failures": 13,
+    "passages_with_copy_failure": 7,
+    "missing_spans": 0,
+    "duplicated_spans": 13,
+    "extra_spans": 0,
+    "false_protection_count": 0,
+    "detection_precision": 1.0,
+    "detection_recall": 1.0
+  },
+  "oracle_candidate_coverage": {
+    "error_unit_definition": "Aligned 1:1 linguistic word tokens (non-protected, Latin source, valid phonetic skeleton) where decoded token differs from aligned reference token",
+    "oracle_hits": 580,
+    "oracle_eligible_units": 855,
+    "oracle_excluded_units": 2340,
+    "oracle_coverage_rate": 0.6783625730994152,
+    "oracle_weighted_hits_chars": 942,
+    "oracle_weighted_total_chars": 1431,
+    "oracle_coverage_weighted_by_ling_errors": 0.6582809224318659,
+    "priority_direction": "contextual_reranker"
+  },
+  "error_groups": {
+    "static_copying_detection": {
+      "passage_count": 7,
+      "linguistic_char_errors": 53,
+      "share_of_linguistic_errors": 0.00951867816091954,
+      "representative_examples": [
+        {
+          "ID": "188157",
+          "ling_errors": 4,
+          "prot_errors": 0,
+          "copy_failures": 3,
+          "secondary_tags": [
+            "candidate_generation"
+          ],
+          "Franco": "tar5 tm bna2 alpanthywn fe al2sl mn qbl markws aghrybas fe 27 qbl almlad alt3lyqat: alpanthywn mqabl albarthynwn alt3lyqat almjhwla (2) 24 ywlyw 2013، 3:49 sba7'an.",
+          "Egyptian": "تاريخ تم بناء البانتيون في الأصل من قبل ماركوس أجريباس في 27 قبل الميلاد التعليقات: البانتيون مقابل البارثينون التعليقات المجهولة (2) 24 يوليو 2013، 3:49 صباحًا.",
+          "Prediction": "تاريخ تم بناء البانثيون في الأصل من قبل ماركوس أغريباس في 27 قبل الميلاد التعليقات: البانثيون مقابل البارثينون التعليقات المجهولة (2) 24 يوليو 2013، 3:49 صباحا."
+        },
+        {
+          "ID": "471667",
+          "ling_errors": 6,
+          "prot_errors": 0,
+          "copy_failures": 2,
+          "secondary_tags": [
+            "candidate_ranking"
+          ],
+          "Franco": "Zad 3add 7alaqat al-ihtizaz allaty sijillaha jihaz qiyas al-zalaazel 3ala ba3d 0.8 km min [al-fawha 1] bishakl 7ad lil-7ad 5,900 fee May min al-ma3tad 100-500/shahr (al-shakl 8).",
+          "Egyptian": "زاد عدد حلقات الاهتزاز التي سجلها جهاز قياس الزلازل على بعد 0.8 كم من [الفوهة 1] بشكل حاد إلى حوالي 5,900 في مايو من المعتاد 100-500/شهر (الشكل 8).",
+          "Prediction": "زاد عدد حلقات الاهتزاز التي سجلها جهاز قياس الزلازل على بعد 0.8 كم من [ال فوهة 1] بشكل حد إلى حد 5,900 في مايو من المعتاد 100-500/شهر (الشكل 8)."
+        },
+        {
+          "ID": "400045",
+          "ling_errors": 9,
+          "prot_errors": 0,
+          "copy_failures": 1,
+          "secondary_tags": [
+            "candidate_ranking"
+          ],
+          "Franco": "Grizimek, D. 1988. Mose3'at Grizimek \"el thadeeyat\" el 3'olad 2. New York, s.139, 172: Sharika McGraw-Hill lel nasher.",
+          "Egyptian": "جريزيمك، د. 1988. موسوعة جريزيمك \"الثدييات\" المجلد 2. نيويورك، ص.139، 172: شركة ماكجرو-هيل للنشر.",
+          "Prediction": "جريزيمك، د. 1988. موسعات جريزيمك \"الثدييات\" الولاد 2. نيو يورك، س.139، 172: شركة ماكجرو هيل للنشر."
+        },
+        {
+          "ID": "112599",
+          "ling_errors": 8,
+          "prot_errors": 0,
+          "copy_failures": 3,
+          "secondary_tags": [],
+          "Franco": "|5 boo2a x 7 boo2a||750 beksel x 1050 beksel||(0.8 mega beksel)|",
+          "Egyptian": "|5 بوصة × 7 بوصة||750 بكسل × 1050 بكسل||(0.8 ميجا بكسل)|",
+          "Prediction": "|5 بقى ك 7 بقى||750 بكسل ك 1050 بكسل||(0.8 ميجا بكسل)|"
+        },
+        {
+          "ID": "536952",
+          "ling_errors": 0,
+          "prot_errors": 0,
+          "copy_failures": 2,
+          "secondary_tags": [],
+          "Franco": "1. El ma9'al el r2eesi: https://www.psychologytoday.com/us/blog/neuronarrative/201801/problem-solving-buffers-the-brain-against-anxiety",
+          "Egyptian": "1. المقال الرئيسي: https://www.psychologytoday.com/us/blog/neuronarrative/201801/problem-solving-buffers-the-brain-against-anxiety",
+          "Prediction": "1. المقال الرئيسي: https://www.psychologytoday.com/us/blog/neuronarrative/201801/problem-solving-buffers-the-brain-against-anxiety"
+        }
+      ]
+    },
+    "training_alignment_cleaning": {
+      "passage_count": 70,
+      "linguistic_char_errors": 496,
+      "share_of_linguistic_errors": 0.08908045977011494,
+      "representative_examples": [
+        {
+          "ID": "158733",
+          "ling_errors": 8,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "el 7ob mnm yekdeb, laken el khof mfeehosh kedb; how 3atfa bdayya mesh httghyr bsohola, w mesh httslem l el tam3 wala htt2a5ar bel ttwlrat.",
+          "Egyptian": "الحب ممكن يكدب، لكن الخوف مفيهوش كدب؛ هو عاطفة بدائية مش هتتغير بسهولة، ومش هتستسلم للطمع ولا هتتأثر بالتطورات.",
+          "Prediction": "الحب منجم يكدب، لكن الخوف مفيهوش كدب؛ هو عاطفة بداية مش هتتغير بسهولة، ومش هتتسلم ل الطمع ولا هتتأخر بالتطورات."
+        },
+        {
+          "ID": "302085",
+          "ling_errors": 3,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "3 no3 masar gamr sany",
+          "Egyptian": "3 نوع مسار قمر صناعي",
+          "Prediction": "3 نوع مسار قمر سني"
+        },
+        {
+          "ID": "205846",
+          "ling_errors": 4,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "El menfa7a heya khalet yehawi 3ala enzaym el chymosin el naf3.",
+          "Egyptian": "المنفحة هي خليط يحتوي على إنزيم الشيموسين النشط.",
+          "Prediction": "المنفحة هي خليط يهوي على إنزيم الشيموسين النفع."
+        },
+        {
+          "ID": "116959",
+          "ling_errors": 15,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "Ghalaban ma benla2y haza el-naw3 w howa beshrab men berek el-ma2 fe el-7amayat el-6abeea7eya ma3 agn7etoh ma6weya le-fo2.",
+          "Egyptian": "غالباً ما بنلاقي النوع ده وهو بيشرب من برك المياه في المحميات الطبيعية مع أجنحته مطوية لأعلى.",
+          "Prediction": "غالبا ما بنلاقي هزة النوع وهو بيشرب من برك الماء في الحميات الطبيعية مع أجنحته مطوية لفوق."
+        },
+        {
+          "ID": "124650",
+          "ling_errors": 3,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "el-netayej betet7asal 3aleha men el-e5tebar dah fe 35 sana.",
+          "Egyptian": "النتائج بتتحصل عليها من الاختبار ده في 35 ثانية.",
+          "Prediction": "النتائج بتتحصل عليها من الاختبار ده في 35 سنة."
+        }
+      ]
+    },
+    "candidate_generation": {
+      "passage_count": 121,
+      "linguistic_char_errors": 845,
+      "share_of_linguistic_errors": 0.15176005747126436,
+      "representative_examples": [
+        {
+          "ID": "330598",
+          "ling_errors": 7,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "Ana ketbt elkellemeteen dol 3ashan asharekkom afkary, w ya reet kolna nb2a wa3yeen le mshakl ba3d w n7awl nsa3ed ba3d. W matensosh, en elthaqafa welgaraaya mesh bs llkalam felqanun, laken 3ashan n7es w n7es bma3anata ba3d w nla2y 7olool.",
+          "Egyptian": "أنا كتبت الكلمتين دول عشان أشارككم أفكاري، ويا ريت كلنا نبقى واعيين لمشاكل بعض ونحاول نساعد بعض. ومتنسوش، إن الثقافة والقراية مش بس للكلام في القانون، لكن عشان نفهم ونحس بمعاناة بعض ونلاقي حلول.",
+          "Prediction": "أنا كتبت الكلمتين دول عشان أشارككم أفكاري، ويا ريت كلنا نبقى واعيين لمشاكل بعض ونحاول نساعد بعض. ومتنسوش، إن الثقافة والقراية مش بس للكلام فلقانون، لكن عشان نحس ونحس بمعانات بعض ونلاقي حلول."
+        },
+        {
+          "ID": "210102",
+          "ling_errors": 6,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "fe el astudio beta3o fe 623 shar3 kalifornia, kan byddi doros rasm llshabab el 6amoo7 ally 3ayez yeb2a fanan, w mn benhom kan toby rozenthal.",
+          "Egyptian": "في الأستوديو بتاعه في ٦٢٣ شارع كاليفورنيا، كان بيدّي دروس رسم للشباب الطموح اللي عايز يبقى فنان، ومن بينهم كان توبي روزينثال.",
+          "Prediction": "في الاستوديو بتاعه في 623 شارع كاليفورنيا، كان بيدي دروس رسم للشباب الطموح اللي عايز يبقى فنان، ومن بينهم كان توبي روزنثال."
+        },
+        {
+          "ID": "55377",
+          "ling_errors": 6,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "Kol shakhsya leha 2esra mo2thera we 3'areeba, zy mslan Estifan Rosty, hel kan bgd harab men Masr 3shan elsyasa wla fe sabab tany?",
+          "Egyptian": "كل شخصية ليها قصة مثيرة وغريبة، زي مثلاً استيفان روستي، هل كان بجد هرب من مصر عشان السياسة ولا في سبب تاني؟",
+          "Prediction": "كل شخصية ليها قشرة مؤثرة وغريبة، زي مثلا إستيفان روستي، هل كان بجد هرب من مصر عشان السياسة ولا في سبب تاني؟"
+        },
+        {
+          "ID": "196991",
+          "ling_errors": 6,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "Sabethes Gemnothoraks. © Elprofesor Woody Foster",
+          "Egyptian": "سابيثيس جيمنوثوراكس.© البروفيسور وودي فوستر",
+          "Prediction": "صابثيس جمنوثركس. © البروفيسور وودي فوستر"
+        },
+        {
+          "ID": "84337",
+          "ling_errors": 8,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "Bey2olak lo2o 2 gosssetain gowa 3arabiya ma7ro2a fe 7are2a gamda awe fe California, 3ala 7odo welaayat Oregon.",
+          "Egyptian": "بيقولك لقوا جثتين جوا عربية محروقة في حريقة جامدة قوي في كاليفورنيا، على حدود ولاية أوريجون.",
+          "Prediction": "بيقولك لقوا 2 جوستين جوا عربية محروقة في حريقة جامدة أو في كاليفورنيا، على حدود ولايتي أوريجون."
+        }
+      ]
+    },
+    "candidate_ranking": {
+      "passage_count": 362,
+      "linguistic_char_errors": 2948,
+      "share_of_linguistic_errors": 0.5294540229885057,
+      "representative_examples": [
+        {
+          "ID": "98905",
+          "ling_errors": 9,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "7asab elmoshrefeen else7yeen, ay nuskha men eltate3im beta5od le7ad 3 shohor 3ashan teb2a motawafra fe awel kam mar7ala men el2ekhtabarat 3ala elbashar. Elmareed elly et2asar fe amerka shoof enno beyta7assen ba3d ma et2aleh 3ala Remdesivir.",
+          "Egyptian": "حسب المسؤولين الصحيين، أي نسخة من التطعيم بتاخد لحد 3 شهور عشان تبقى متوفرة في أول كام مرحلة من الاختبارات على البشر. المريض اللي اتأثر في أمريكا شُوف إنه بيتحسن بعد ما اتقاله على ريميديسيفير.",
+          "Prediction": "حسب المشرفين الصحيين، أي نسخة من التطعيم بتاخد لحد 3 شهور عشان تبقى متوفرة في أول كام مرحلة من الاختبارات على البشر. المريض اللي اتكسر في أمريكا شوف إن بيتحسن بعد ما اتقاله على ريمديسيفير."
+        },
+        {
+          "ID": "178478",
+          "ling_errors": 5,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "Dayman fe 7aga n2dar na3melha, 7atta law bas mosa3da fe nashr el 7amlat de 3ala wasayel el tawasol el egtema3y beta3na...",
+          "Egyptian": "دايماً في حاجة نقدر نعملها، حتى لو بس مساعدة في نشر الحملات دي على وسائل التواصل الاجتماعي بتاعتنا...",
+          "Prediction": "دايما في حاجة نقدر نعملها، حتى لو بس مساعدة في نشر الحملات دي على وسيلة التواصل الاجتماعي بتاعنا..."
+        },
+        {
+          "ID": "116947",
+          "ling_errors": 11,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [
+            "candidate_generation"
+          ],
+          "Franco": "law mesh 3amel 3andena, 3aref momken towafeer mayet?",
+          "Egyptian": "لو مش عميل عندنا، اعرف ممكن توفر قد إيه!",
+          "Prediction": "لو مش عامل عندنا، عارف ممكن توفير ميت؟"
+        },
+        {
+          "ID": "496556",
+          "ling_errors": 4,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [
+            "training_alignment_cleaning"
+          ],
+          "Franco": "1. Montagat eltagleef elplastik elsad -",
+          "Egyptian": "1. منتجات التغليف البلاستيكي الصلب -",
+          "Prediction": "1. منتجات التغليف البلاستيك السد -"
+        },
+        {
+          "ID": "337189",
+          "ling_errors": 11,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "w mn 3am 1944 7ata est2lal lytwania fe 3am 1991, kant shiawliai gza2 men gomhoria lytwania elishtrakia elsofyetia eltab3a lel27etad elsofyeti.",
+          "Egyptian": "ومن عام 1944 حتى استقلال ليتوانيا في عام 1991، كانت شياولياي جزءًا من جمهورية ليتوانيا الاشتراكية السوفيتية التابعة للاتحاد السوفيتي.",
+          "Prediction": "ومن عام 1944 حتى استقلال ليتوانيا في عام 1991، كانت شاولي جزء من جمهورية ليتوانيا الاشتراكية السوفياتية الطبعة للأحتاد السوفيتي."
+        }
+      ]
+    },
+    "other_unknown": {
+      "passage_count": 295,
+      "linguistic_char_errors": 1226,
+      "share_of_linguistic_errors": 0.22018678160919541,
+      "representative_examples": [
+        {
+          "ID": "9045",
+          "ling_errors": 1,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "Laken el 7a2ee2a mesh keda khales.",
+          "Egyptian": "لكن الحقيقة مش كده خالص.",
+          "Prediction": "لكن الحقيقة مش كدة خالص."
+        },
+        {
+          "ID": "385147",
+          "ling_errors": 1,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "mmken tshof a3rad ensdad qnawet eldmoo3 ba3d elwlada mba7'ra aw khlal awel kam shahr men 7ayat teflk.",
+          "Egyptian": "ممكن تشوف أعراض انسداد قنوات الدموع بعد الولادة مباشرة أو خلال أول كام شهر من حياة طفلك.",
+          "Prediction": "ممكن تشوف أعراض انسداد قنوات الدموع بعد الولادة مباشرة أو خلال أول كام شهر من حيات طفلك."
+        },
+        {
+          "ID": "271255",
+          "ling_errors": 1,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "ya3ny eh 232 mo7'zar mokhalafat fe 7amla tamween wa7da bas?",
+          "Egyptian": "يعني إيه 232 محضر مخالفات في حملة تموين واحدة بس؟",
+          "Prediction": "يعني إيه 232 محظر مخالفات في حملة تموين واحدة بس؟"
+        },
+        {
+          "ID": "219033",
+          "ling_errors": 4,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "wgeba kbeda elfarakh feha aktar mn 100 fe elmyia mn elkmyia elmarj3ia elghizaya llrgala, w 72 fe elmyia llsetat.",
+          "Egyptian": "وجبة كبدة الفراخ فيها أكتر من 100 في المية من الكمية المرجعية الغذائية للرجالة، و72 في المية للستات.",
+          "Prediction": "وجبة كبدة الفراخ فيها أكتر من 100 في المية من الكمية المرجعية الغيزاية للرجالة، و 72 في المية للستات."
+        },
+        {
+          "ID": "486564",
+          "ling_errors": 1,
+          "prot_errors": 0,
+          "copy_failures": 0,
+          "secondary_tags": [],
+          "Franco": "yaaah, elnaharda sam3et 5abar gharib besara7a! masdar mawtho2 men elsa3udia a3'lan en wizara el-eskan hnak htfrad resoom gededa 3ala kel elwafdeen men mokhtalef el-dwal el3arabeya wel-agnebeya. ya3ny eh el-kalam da?",
+          "Egyptian": "ياااه، النهاردة سمعت خبر غريب بصراحة! مصدر موثوق من السعودية أعلن إن وزارة الإسكان هناك هتفرض رسوم جديدة على كل الوافدين من مختلف الدول العربية والأجنبية. يعني إيه الكلام ده؟",
+          "Prediction": "ياااه، النهاردة سمعت خبر غريب بصراحة! مصدر موثوق من السعودية أعلن إن وزارة الإسكان هناك هتفرض رسوم جديدة على كل الوافدين من مختلف الدول العربية والأجنبية. يعني إيه الكلام دا؟"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "round_id": "round_01",
+  "queue": [
+    {
+      "round_id": "round_01",
+      "candidate_id": "r1_protected_spans",
+      "parent_id": "baseline_hybrid_final",
+      "hypothesis": "Mask and restore URLs/emails/dates/times/numbers via shared protected-span detector to eliminate exact-copy failures and adjacent linguistic edits.",
+      "factor_changed": "use_protected_spans=True",
+      "params": {
+        "neural_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/rnn_context_best.pt",
+        "trans_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/transformer_context_best.pt",
+        "best_tune_cer": 0.06007,
+        "elapsed_seconds": 173.67,
+        "lambda_lm": 0.06,
+        "lambda_neural": 0.15,
+        "lambda_trans": 0.12,
+        "ambig_thresh": 0.94,
+        "enable_repair": true,
+        "repair_lm_weight": 0.4,
+        "repair_margin": 0.45,
+        "use_protected_spans": true
+      },
+      "builder_ref": "protected_spans_copy",
+      "changed_components_count": 1,
+      "seed": 261128
+    },
+    {
+      "round_id": "round_01",
+      "candidate_id": "r1_reranker_linear",
+      "parent_id": "baseline_hybrid_final",
+      "hypothesis": "Replace hand-tuned Pass B repair weights with a train-only pairwise contextual linear reranker (prioritized since oracle candidate coverage is 67.47% >= 50%).",
+      "factor_changed": "reranker_v1 + repair_cand_limit=6 + repair_margin=0.15",
+      "params": {
+        "neural_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/rnn_context_best.pt",
+        "trans_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/transformer_context_best.pt",
+        "best_tune_cer": 0.06007,
+        "elapsed_seconds": 173.67,
+        "lambda_lm": 0.06,
+        "lambda_neural": 0.15,
+        "lambda_trans": 0.12,
+        "ambig_thresh": 0.94,
+        "enable_repair": true,
+        "repair_lm_weight": 0.4,
+        "repair_margin": 0.15,
+        "reranker_path": "/home/thementor/Desktop/project/Nlp Project/results/iterative/models/reranker_v1.json",
+        "repair_cand_limit": 6
+      },
+      "builder_ref": "contextual_reranker",
+      "changed_components_count": 1,
+      "seed": 261128
+    },
+    {
+      "round_id": "round_01",
+      "candidate_id": "r1_dual_neural_oov",
+      "parent_id": "baseline_hybrid_final",
+      "hypothesis": "Generate OOV transliterations with both RNN and Transformer greedy decoders plus top-4 hierarchical char candidates to fix candidate-generation errors.",
+      "factor_changed": "dual_neural_oov=True + oov_char_topk=4",
+      "params": {
+        "neural_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/rnn_context_best.pt",
+        "trans_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/transformer_context_best.pt",
+        "best_tune_cer": 0.06007,
+        "elapsed_seconds": 173.67,
+        "lambda_lm": 0.06,
+        "lambda_neural": 0.15,
+        "lambda_trans": 0.12,
+        "ambig_thresh": 0.94,
+        "enable_repair": true,
+        "repair_lm_weight": 0.4,
+        "repair_margin": 0.45,
+        "dual_neural_oov": true,
+        "oov_char_topk": 4
+      },
+      "builder_ref": "char_transducer_oov",
+      "changed_components_count": 1,
+      "seed": 261128
+    },
+    {
+      "round_id": "round_01",
+      "candidate_id": "r1_wide_beam_ambig",
+      "parent_id": "baseline_hybrid_final",
+      "hypothesis": "Expand Viterbi beam_width=12 and raise ambig_thresh=0.98 so borderline ambiguous words receive contextual neural scoring.",
+      "factor_changed": "beam_width=12 + ambig_thresh=0.98",
+      "params": {
+        "neural_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/rnn_context_best.pt",
+        "trans_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/transformer_context_best.pt",
+        "best_tune_cer": 0.06007,
+        "elapsed_seconds": 173.67,
+        "lambda_lm": 0.06,
+        "lambda_neural": 0.15,
+        "lambda_trans": 0.12,
+        "ambig_thresh": 0.98,
+        "enable_repair": true,
+        "repair_lm_weight": 0.4,
+        "repair_margin": 0.45,
+        "beam_width": 12
+      },
+      "builder_ref": "decoder_search",
+      "changed_components_count": 1,
+      "seed": 261128
+    },
+    {
+      "round_id": "round_01",
+      "candidate_id": "r1_repair_depth",
+      "parent_id": "baseline_hybrid_final",
+      "hypothesis": "Strengthen bidirectional trigram repair weight (0.55), lower switch threshold (margin=0.35), and consider top-6 lexicon candidates in Pass B.",
+      "factor_changed": "repair_lm_weight=0.55 + repair_margin=0.35 + repair_cand_limit=6",
+      "params": {
+        "neural_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/rnn_context_best.pt",
+        "trans_ckpt": "/home/thementor/Desktop/project/Nlp Project/results/models/transformer_context_best.pt",
+        "best_tune_cer": 0.06007,
+        "elapsed_seconds": 173.67,
+        "lambda_lm": 0.06,
+        "lambda_neural": 0.15,
+        "lambda_trans": 0.12,
+        "ambig_thresh": 0.94,
+        "enable_repair": true,
+        "repair_lm_weight": 0.55,
+        "repair_margin": 0.35,
+        "repair_cand_limit": 6
+      },
+      "builder_ref": "repair_tuning",
+      "changed_components_count": 1,
+      "seed": 261128
+    }
+  ]
+}
