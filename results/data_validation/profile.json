@@ -1,0 +1,114 @@
+{
+  "counts": {
+    "records": 542947,
+    "empty_franco": 11,
+    "empty_egyptian": 1,
+    "repeated_normalized_pair": 14,
+    "repeated_normalized_source": 25,
+    "unequal_nonempty_lines": 62692,
+    "franco_contains_arabic_and_latin": 78772,
+    "arabizi_digit_next_to_latin": 525729,
+    "standalone_number": 469246,
+    "conflicting_normalized_source_groups": 2
+  },
+  "example_ids": {
+    "arabizi_digit_next_to_latin": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "unequal_nonempty_lines": [
+      "2",
+      "17",
+      "19",
+      "32",
+      "34"
+    ],
+    "franco_contains_arabic_and_latin": [
+      "4",
+      "15",
+      "16",
+      "25",
+      "32"
+    ],
+    "standalone_number": [
+      "4",
+      "5",
+      "6",
+      "7",
+      "8"
+    ],
+    "repeated_normalized_pair": [
+      "34797",
+      "169013",
+      "209054",
+      "224266",
+      "286160"
+    ],
+    "repeated_normalized_source": [
+      "34797",
+      "169013",
+      "209054",
+      "224266",
+      "237810"
+    ],
+    "empty_franco": [
+      "204281",
+      "237810",
+      "239552",
+      "241525",
+      "262571"
+    ],
+    "conflicting_targets": [
+      [
+        "204281",
+        "237810"
+      ],
+      [
+        "204281",
+        "239552"
+      ],
+      [
+        "204281",
+        "241525"
+      ],
+      [
+        "204281",
+        "262571"
+      ],
+      [
+        "162224",
+        "291971"
+      ]
+    ],
+    "empty_egyptian": [
+      "259428"
+    ]
+  },
+  "character_length_upper_bounds": {
+    "Franco": {
+      "600": 14218,
+      "2000": 255902,
+      ">2000": 269986,
+      "100": 1026,
+      "300": 1815
+    },
+    "Egyptian": {
+      "600": 23036,
+      "2000": 308176,
+      ">2000": 207966,
+      "100": 1042,
+      "300": 2727
+    }
+  },
+  "source_sha256": "8f2868aaf3fe9d411b8517a61bb3f9d5baf3ec27f5ead17da8157a8c07a714bc",
+  "split_sha256": "f1dfe51e3170c5041945d9ba42efed05335200814e8bf7d8b1ad6c8f37103c14",
+  "partition_records": {
+    "train": 515431,
+    "evaluation": 21767,
+    "tune": 5348,
+    "review": 401
+  }
+}

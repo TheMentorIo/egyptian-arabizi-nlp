@@ -63,3 +63,36 @@ Each candidate `(franco, arabic)` pair is scored using `skeleton_similarity()` +
 | `results/pairs_v2/train.tsv` | **8,884,109** pairs | Strictly isolated training pool (`72,011` overlaps dropped, `38,103` duplicates removed; **90.65%** Franco chars kept vs v1 `3.66%`; **86.46%** Arabic chars kept; `1,612.07s`) |
 | `results/pairs_v2/dev.tsv` | **469,612** pairs | Unbiased dev pool → frozen disjoint **`dev_eval_10k.tsv` (10,000)** and **`dev_tune_1k.tsv` (1,000)** (`tier=1, sim>=0.80, len<=300`, seed `261128`) |
 | `results/pairs_v2/review.tsv` | **6,589** pairs | Unseen held-out partition → strict 1:1 subset forms 450 rows of **`gold_test_500.tsv`** |
+
+## Dataset-only validation experiment (8 December 2026)
+
+The new experiment starts from the distributed CSV (SHA-256 `8f2868aaf3fe9d411b8517a61bb3f9d5baf3ec27f5ead17da8157a8c07a714bc`). All 542,947 IDs reconciled to their source-group hashes. Eleven records have blank Franco and one has blank Egyptian. After case and whitespace normalization, 25 source rows repeat, including 14 repeated pairs. Two source groups have conflicting targets: the blank source and the nonempty source shared by IDs 162224 and 291971. The raw file contains 62,692 unequal-line records and 78,772 mixed-script Franco records. Latin-adjacent Arabizi digits occur in 525,729 records. These counts overlap. See [raw profile](../results/data_validation/profile.json) for examples and length distributions.
+
+The independent benchmark preserves the original training/review partition. All 977 documents from the earlier tuning sheet are excluded from the new evaluation pool. After source-text cross-checks, the 10,000 evaluation and 1,000 tuning examples share zero document groups and zero normalized Franco passages. Sampling includes both tiers and long lines. Twenty-two tuning-pool occurrences duplicated evaluation-pool sources and were excluded. The full v2 training file reconciled to 8,884,109 rows. See [partition checks and hashes](../results/data_validation/partitions.json).
+
+ID 1 illustrates a correctly retained energy-transliteration line. ID 2 includes an Arabic introduction before corresponding retinal-condition list items. ID 1001 contains a target clause mentioning Christianity that is absent from its source. A first stricter numeric check wrongly rejected ID 154451, where standalone Franco `72` represents Arabic `حق`. It also rejected ID 64036 (`b12`/ `ب12`). These are reasons to distinguish phonetic digits, literal numbers, and numerals written as words. The v1 audit labels cannot estimate precision of the v2 or revised releases.
+
+The final 300-document pilot retained the same 5,691 distinct pairs as v2. Its first strict numeric variant removed 36 pairs; checking them exposed false rejections of phonetic digits. A second variant exposed attached Arabic numeric prefixes such as `و534`. The final rule recognizes attached quantities and avoids treating short all-digit Franco words as conclusive evidence of an omitted number.
+
+The complete candidate build reconstructed 9,476,206 extracted pairs from source offsets before split exclusion and deduplication. It removed 74,466 cross-partition occurrences and 39,650 duplicate pairs. Final counts were 8,885,648 training, 113,949 tuning, 355,904 evaluation, and 6,589 review passages. Of the exported passages, 3,556 came from local realignment. In ID 2244 this recovered `wyd3y mt7dth bsm eljm3ya, rabma bshy2 mn elshk,` with `ويدعي متحدث باسم الجمعية، ربما بشيء من الشك،`. In ID 443 it also admitted a paraphrase (`ba2ol` against `أعتقد`). Thus source reconstruction validates provenance; it cannot measure correspondence precision. Treat this release as an experimental training candidate.
+
+The v2 comparison arm was independently checked against the raw CSV. Every one of its 8,884,109 training, 469,612 development, and 6,589 review rows reconstructed as normalized substrings of the recorded parent. [Candidate counts and digests](../results/data_validation/candidate_release.json) · [V2 lineage audit](../results/data_validation/v2_lineage.json)
+
+An independent scan of the four published candidate TSVs reconciled every ID, count and file digest. Training contains 8,683,505 tier-1 and 202,143 tier-2 passages from 496,372 original IDs. Zero normalized Franco passages crossed partition boundaries. Rebuilding the partition manifest in a separate temporary directory reproduced all three SHA-256 hashes. [Release validation](../results/data_validation/validated_release.json)
+
+Matching both sides of each training pair within its original document found 8,882,407 pairs in both releases. The revised cleaner added 3,241 and removed 1,702 across 1,852 changed documents. A further 15 retained pairs changed tier. To inspect what changed, the report includes examples of additions and removals with the original document IDs. [Training-pair comparison](../results/data_validation/training_pair_changes.json)
+
+### What changed on each side of a pair
+
+The comparison report saves one example from each of the first ten changed documents in each direction. Reading the two sides together exposes several distinct outcomes. These examples come from training documents and their order follows the input file, so they cannot estimate corpus-wide accuracy.
+
+| Change | ID | Franco on the left | Arabic on the right | Alignment finding |
+|---|---:|---|---|---|
+| Added, tier 1 | 11701 | Ba3tha San Diego de Alcala | بعثة سان دييجو دي الكالا | The full phrase and place name correspond. |
+| Added, tier 1 | 5305 | el-mestkhadamat | المستندات | Most of the passage corresponds, but the word for documents differs. |
+| Added, tier 2 | 443 | ba2ol | أعتقد | The target says “I believe” where the speaker says “I say.” |
+| Removed | 129 | The Franco ends after the invitation to take action. | The Arabic continues with ١٩ أكتوبر ٢٠١٢. | The Arabic adds an entire date. |
+| Removed | 1732 | 26.5 mm … 39 mm | ٣٩ مم … ٢٦.٥ مم | The two sizes occur in reverse order. Checking only the set of numbers would miss this. |
+| Removed from this parent | 2220 | - Belzabt kedah. | - بالظبط كده. | The phrase corresponds. A pair disappearing from one parent does not by itself explain whether cleaning or deduplication removed it. |
+
+The first three rows show why a higher similarity tier alone cannot guarantee word-for-word correspondence. For model interpretation, the frozen test score measures agreement with the supplied Arabic, including any disagreement already present in the reference.

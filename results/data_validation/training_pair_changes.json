@@ -1,0 +1,176 @@
+{
+  "counts": {
+    "v2_pairs": 8884109,
+    "revised_pairs": 8885648,
+    "retained_pairs": 8882407,
+    "tier_changes": 15,
+    "documents_with_changed_pairs": 1852,
+    "removed_documents": 1520,
+    "removed_pairs": 1702,
+    "added_documents": 336,
+    "added_pairs": 3241
+  },
+  "extraction_methods": {
+    "added": {
+      "local_dp_sent": 1664,
+      "local_dp": 1558,
+      "eq_line": 1,
+      "legacy_clause": 17,
+      "eq_line_sent": 1
+    },
+    "removed": {
+      "dp_line_sent": 213,
+      "dp_line": 284,
+      "eq_line_sent": 615,
+      "eq_line": 533,
+      "legacy_clause": 48,
+      "legacy_huge": 9
+    }
+  },
+  "examples": {
+    "added": [
+      {
+        "ID": "443",
+        "Franco": "Kmo3alem, ba2ol en el 2era2a, el mona2sha, wel tafkeer el tha2efi dah mesh mohem bas lel ta7'wel el ferdy, bas kaman lel thawra el gam3eya.",
+        "Egyptian": "كمعلم، أعتقد أن القراءة والمناقشة والتفكير الذاتي ضرورية لكل من التحول الفردي والثورة الجماعية.",
+        "source": "local_dp_sent",
+        "tier": "2"
+      },
+      {
+        "ID": "2244",
+        "Franco": "(msh da2man elry7 da2man wla elshms da2man.) wwf9an lhadha el-m3yar, fa elqdrt el-gdyda ltaqa elry7 ta3adl fee el-wa23 fe3lan ma la yzd 3n 3.3 gygaawat mn elgaz el7yawy.",
+        "Egyptian": "(لا تهب الرياح دائما ولا تشرق الشمس دائما.) ووفقا لهذا المعيار، فإن القدرة الجديدة لطاقة الرياح تعادل في الواقع ما لا يزيد عن 3.3 جيجاوات من الغاز الطبيعي.",
+        "source": "local_dp_sent",
+        "tier": "2"
+      },
+      {
+        "ID": "3002",
+        "Franco": "el 3'elaf el b'roteeny el kharegy lel fayroos byet2asam el qofeesa.",
+        "Egyptian": "الغلاف البروتيني الخارجي للفيروس يُسمى القُفيصة.",
+        "source": "local_dp",
+        "tier": "1"
+      },
+      {
+        "ID": "5305",
+        "Franco": "- Etkhallas men ay dabasees aw meshabeek aw plastik aw ma3aden fe el-mestkhadamat abl el-ferm.",
+        "Egyptian": "تخلص من أي دبابيس أو مشابك أو بلاستيك أو معادن في المستندات قبل الفرم.",
+        "source": "local_dp",
+        "tier": "1"
+      },
+      {
+        "ID": "5966",
+        "Franco": "el ketab el talet fel sereyet Carolina Cousins, \"Never 2 Late\" bey7eki 2oset Josepha (Ceevee).",
+        "Egyptian": "الكتاب التالت في سلسلة \"كارولينا كازينز\"، \"نِڤر تو ليت\" بيحكي قصة جوزيفا (سيفي).",
+        "source": "local_dp_sent",
+        "tier": "1"
+      },
+      {
+        "ID": "7949",
+        "Franco": "*Middle Note: El middle note kaman betet3araf bel heart note. Bet5od kam da2ee2a 3ashan teban w teb2a wade7a. Di el 7aga eli betede lel 3atar shakhsyeto (zahoor? shar2y? khashaby?)",
+        "Egyptian": "*ميدل نوت: الميدل نوت كمان بتتعرف بالنوتة القلبية. بتاخد عادة كام دقيقة عشان تظهر بوضوح. دي الجزء اللي بيدي للعطر شخصيته (أزهار؟ شرقي؟ خشبي؟)",
+        "source": "local_dp",
+        "tier": "1"
+      },
+      {
+        "ID": "9310",
+        "Franco": "el 3amyl elly 3andohom 32 nezam haydrowleeky, kolohom melyaneen basael 3ala zayt ma3ady. set anazym men dol kanet gareeba men masader e7t'3'al momkenah, fa 2ararohom y7otto feehom wa7ed men sawaylna el2esther elsan3'y 3ashan asbab elsalama.",
+        "Egyptian": "شركة بتصنع منتجات صناعية كان عندها 32 نظام هيدروليكي، كلهم مليانين بسائل قائم على زيت معدني. ستة من الأنظمة دي كانت قريبة من مصادر اشتعال محتملة، فقرروا يحطو فيهم واحد من سوائلنا القايمة على الإستر الصناعي عشان أسباب السلامة.",
+        "source": "local_dp",
+        "tier": "2"
+      },
+      {
+        "ID": "9355",
+        "Franco": "bzcompress - bz2 bzcompress 2aly bta3ml dgoot llseelsla alnseya alme3taa wtrg3ha 3la shkl byanat mshofra b bzip2.",
+        "Egyptian": "دالة bzcompress بتعمل ضغط للسلسلة النصية المعطاة وترجعها على شكل بيانات مشفرة ب bzip2.",
+        "source": "local_dp",
+        "tier": "1"
+      },
+      {
+        "ID": "10886",
+        "Franco": "Fe 3alam sena3et el-metale wel-ta3deen wel-ta7'een el-sare3, bet3ad el-salamet wel-aman men el-awlaweyat el-2a2ela lama yet3'alel el-2am be-takzeez el-mawade el-ghealya zay el-selleb el-gheir 2a2el lilsada2. Ma3' zohoor 5azanaat sawame3 el-selleb el-gheir 2a2el lilsada2 el-seneeya, be2a 3and el-sharekat delwa2ty 7al motawakef le-ta3'zeez 7ameyet mawad el-selleb el-gheir 2a2el lilsada2 el-5asa betha. Fe el-maqala de, hanestekeshaf fawayed est5dam 5azanaat sawame3 el-selleb el-gheir 2a2el lilsada2 el-seneeya. # 5azanaat sawame3 el-selleb el-gheir 2a2el lilsada2:",
+        "Egyptian": "**مقدمة** في عالم صناعة المعادن والتعدين والطاقة السريع، تعد السلامة والأمان من الأولويات القصوى عندما يتعلق الأمر بتخزين المواد القيمة مثل الصلب الغير قابل للصدأ. مع ظهور خزانات صوامع الصلب الغير قابل للصدأ الصينية، أصبح لدى الشركات الآن حل موثوق لتعزيز حماية مواد الصلب الغير قابل للصدأ الخاصة بها. في هذه المقالة، سنستكشف فوائد استخدام خزانات صوامع الصلب الغير قابل للصدأ الصينية",
+        "source": "local_dp",
+        "tier": "2"
+      },
+      {
+        "ID": "11701",
+        "Franco": "Ba3tha San Diego de Alcala",
+        "Egyptian": "بعثة سان دييجو دي الكالا",
+        "source": "local_dp",
+        "tier": "1"
+      }
+    ],
+    "removed": [
+      {
+        "ID": "36",
+        "Franco": "akthar men 87% men 35,000 mosharaka ferdya w6,000 mosharak fe gelesat el-neqash el-3amma afado b2anno homa yredoon en tekoun 72u2o2hom el-ensanya mekrassa fe el-tashre3at el-wataneya.",
+        "Egyptian": "أكثر من 87% من 35,000 مشاركة فردية و6,000 مشارك في جلسات النقاش العامة أفادوا بأنهم يريدون أن تكون حقوقهم الإنسانية مكرسة في التشريعات الوطنية.",
+        "source": "dp_line_sent",
+        "tier": "1"
+      },
+      {
+        "ID": "129",
+        "Franco": "\"hal ta3raf?\" hy meza 2osbo3ya mn maktab el da3m el fydraly w el 2ebaly w el ma7aly w el 2eqlemy le2nfoom be ansh6a2 el w2aya. n7'no nd3ook lel 2qra2a w el mosharaka w et5az el 2ejra2at!",
+        "Egyptian": "\"هل تعلم؟\" هي ميزة أسبوعية من مكتب الدعم الفيدرالي والقبلي والمحلي والإقليمي لإعلامك بأنشطة الوقاية. نحن ندعوك للقراءة والمشاركة واتخاذ الإجراءات! ١٩ أكتوبر ٢٠١٢",
+        "source": "dp_line",
+        "tier": "1"
+      },
+      {
+        "ID": "446",
+        "Franco": "7sb edarat slamet elmoror 3la eltryk elswry, 3la al2al 100,000 7adtha syara, w 1,550 7ala wafa, w 71,00 esaba btsbb bsbb elsw2'een elly bys2o whm ta3'banen.",
+        "Egyptian": "حسب إدارة سلامة المرور على الطرق السريعة، على الأقل 100,000 حادثة سيارة، و1,550 حالة وفاة، و71,000 إصابة بتحصل بسبب السواقين اللي بيسوقوا وهم تعبانين.",
+        "source": "eq_line_sent",
+        "tier": "1"
+      },
+      {
+        "ID": "988",
+        "Franco": "el ra2am 4 bymthel 7a2eyet en mo3'ad no2o sanawy 4 fe el meeh le mo5zoon el karbon fe el terra hakoon kafe le tahdeed thaney 2oksyd el karbon fe el ghelaf el 2awey, w dah bythbet en 7ata zeeda soghayara fe edara el terra el mostadama momken tekoon leha ta2'eer la yoqdar be thaman.",
+        "Egyptian": "الرقم 4 بيمثل حقيقة إن معدل نمو سنوي 4 في المية لمخزون الكربون في التربة هيكون كافي لتحديد ثاني أكسيد الكربون في الغلاف الجوي عند الحدود اللي اتحددت في ديسمبر 2015، و ده بيثبت إن حتى زيادة صغيرة في إدارة التربة المستدامة ممكن يكون ليها تأثير لا يقدر بثمن.",
+        "source": "eq_line_sent",
+        "tier": "1"
+      },
+      {
+        "ID": "1229",
+        "Franco": "Hayestelam Gazet Wolf fel shahr May fel 2013 men rayes 2esra2el Shimon Peres fel knest, elparlaman el2esra2ely fel 2erusalem.",
+        "Egyptian": "هيستلم جائزة وولف في شهر مايو من رئيس إسرائيل شيمون بيريز في الكنيست، البرلمان الإسرائيلي في القدس.",
+        "source": "dp_line_sent",
+        "tier": "2"
+      },
+      {
+        "ID": "1732",
+        "Franco": "3omlat el meeya peso tmet taqdeema fe 1977 k3omlat fada2a 26.5 mm, wba3deen tmet tswyerha le 39 mm fe 1984 w et3mel 3aleha sora feenostiano kaaranza.",
+        "Egyptian": "عملة المية بيزو تم تقديمها في ١٩٧٧ كعملة فضة قطرها ٣٩ مم، وبعدين تم تصغيرها ل٢٦.٥ مم في ١٩٨٤ واتعمل عليها صورة فينوستيانو كارانزا.",
+        "source": "eq_line_sent",
+        "tier": "2"
+      },
+      {
+        "ID": "2220",
+        "Franco": "- Belzabt kedah.",
+        "Egyptian": "- بالظبط كده.",
+        "source": "eq_line_sent",
+        "tier": "1"
+      },
+      {
+        "ID": "2340",
+        "Franco": "كريدو ريفيرنس، http://lbc.idm.oclc.org/login?url=https://search.credoreference.com/content/topic/fair_use_copyright?institutionId=2459.",
+        "Egyptian": "كريدو ريفيرنس، http://lbc.idm.oclc.org/login?url=https://search.credoreference.com/content/topic/fair_use_copyright?institutionId=2459.",
+        "source": "eq_line_sent",
+        "tier": "1"
+      },
+      {
+        "ID": "2676",
+        "Franco": "Fe sen el wa7da w el eshreen, 2ala Davis 3ezto el awla fe kanisat Bethel el ma3modya el tanya, elly ba2et delwa2ty kanisat Bethel Community el ma3modya. W be2a ra3y el kanisa ba3d keda be senen.",
+        "Egyptian": "في سن الحادية والعشرين، ألقى ديفيس عظته الأولى في كنيسة بيثيل المعمدانية الثانية، والتي أصبحت الآن كنيسة بيثيل كوميونيتي المعمدانية. وأصبح راعي الكنيسة بعد ذلك بعامين في عام 1932.",
+        "source": "eq_line",
+        "tier": "2"
+      },
+      {
+        "ID": "2831",
+        "Franco": "byanat el ta3dad el sokany men el hend, 3la sbeel el meثال, btbeen 3dm twazen fe nseb el jnsyn ben el atfal fe awayel el 2000.",
+        "Egyptian": "بيانات التعداد السكاني من الهند، على سبيل المثال، بتبين عدم توازن في نسب الجنسين بين الأطفال في أوائل القرن العشرين.",
+        "source": "eq_line_sent",
+        "tier": "1"
+      }
+    ]
+  }
+}

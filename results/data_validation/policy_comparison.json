@@ -1,0 +1,116 @@
+{
+  "scores": {
+    "v2": {
+      "all": {
+        "pairs": 1000,
+        "CER": 0.084369,
+        "WER": 0.226535,
+        "exact_match": 0.134,
+        "characters": 95331
+      },
+      "unequal_lines": {
+        "pairs": 185,
+        "CER": 0.110442,
+        "WER": 0.284123,
+        "exact_match": 0.113514,
+        "characters": 18263
+      },
+      "lower_similarity": {
+        "pairs": 81,
+        "CER": 0.247773,
+        "WER": 0.506709,
+        "exact_match": 0.049383,
+        "characters": 7410
+      },
+      "mixed_script": {
+        "pairs": 13,
+        "CER": 0.090795,
+        "WER": 0.233813,
+        "exact_match": 0.076923,
+        "characters": 1597
+      },
+      "long": {
+        "pairs": 7,
+        "CER": 0.088772,
+        "WER": 0.266862,
+        "exact_match": 0.0,
+        "characters": 2084
+      }
+    },
+    "revised_1": {
+      "all": {
+        "pairs": 1000,
+        "CER": 0.084359,
+        "WER": 0.226414,
+        "exact_match": 0.135,
+        "characters": 95331
+      },
+      "unequal_lines": {
+        "pairs": 185,
+        "CER": 0.110497,
+        "WER": 0.284123,
+        "exact_match": 0.113514,
+        "characters": 18263
+      },
+      "lower_similarity": {
+        "pairs": 81,
+        "CER": 0.247773,
+        "WER": 0.506709,
+        "exact_match": 0.049383,
+        "characters": 7410
+      },
+      "mixed_script": {
+        "pairs": 13,
+        "CER": 0.090795,
+        "WER": 0.233813,
+        "exact_match": 0.076923,
+        "characters": 1597
+      },
+      "long": {
+        "pairs": 7,
+        "CER": 0.088772,
+        "WER": 0.266862,
+        "exact_match": 0.0,
+        "characters": 2084
+      }
+    },
+    "revised_1_2": {
+      "all": {
+        "pairs": 1000,
+        "CER": 0.084673,
+        "WER": 0.227264,
+        "exact_match": 0.134,
+        "characters": 95331
+      },
+      "unequal_lines": {
+        "pairs": 185,
+        "CER": 0.11077,
+        "WER": 0.285396,
+        "exact_match": 0.118919,
+        "characters": 18263
+      },
+      "lower_similarity": {
+        "pairs": 81,
+        "CER": 0.248448,
+        "WER": 0.509077,
+        "exact_match": 0.049383,
+        "characters": 7410
+      },
+      "mixed_script": {
+        "pairs": 13,
+        "CER": 0.091421,
+        "WER": 0.23741,
+        "exact_match": 0.076923,
+        "characters": 1597
+      },
+      "long": {
+        "pairs": 7,
+        "CER": 0.090211,
+        "WER": 0.269795,
+        "exact_match": 0.0,
+        "characters": 2084
+      }
+    }
+  },
+  "selected": "revised_1"
+}

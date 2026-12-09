@@ -1,0 +1,83 @@
+{
+  "tuning_winner": "incumbent",
+  "evaluation": {
+    "all": {
+      "pairs": 10000,
+      "CER": 0.077744,
+      "WER": 0.209123,
+      "exact_match": 0.1314,
+      "characters": 1005161
+    },
+    "long": {
+      "pairs": 125,
+      "CER": 0.101281,
+      "WER": 0.275562,
+      "exact_match": 0.0,
+      "characters": 36838
+    },
+    "unequal_lines": {
+      "pairs": 1683,
+      "CER": 0.102546,
+      "WER": 0.257184,
+      "exact_match": 0.112894,
+      "characters": 166481
+    },
+    "lower_similarity": {
+      "pairs": 845,
+      "CER": 0.228324,
+      "WER": 0.482793,
+      "exact_match": 0.00355,
+      "characters": 82799
+    },
+    "mixed_script": {
+      "pairs": 114,
+      "CER": 0.092783,
+      "WER": 0.232716,
+      "exact_match": 0.070175,
+      "characters": 15671
+    }
+  },
+  "incumbent": {
+    "all": {
+      "pairs": 10000,
+      "CER": 0.077744,
+      "WER": 0.209123,
+      "exact_match": 0.1314,
+      "characters": 1005161
+    },
+    "long": {
+      "pairs": 125,
+      "CER": 0.101281,
+      "WER": 0.275562,
+      "exact_match": 0.0,
+      "characters": 36838
+    },
+    "unequal_lines": {
+      "pairs": 1683,
+      "CER": 0.102546,
+      "WER": 0.257184,
+      "exact_match": 0.112894,
+      "characters": 166481
+    },
+    "lower_similarity": {
+      "pairs": 845,
+      "CER": 0.228324,
+      "WER": 0.482793,
+      "exact_match": 0.00355,
+      "characters": 82799
+    },
+    "mixed_script": {
+      "pairs": 114,
+      "CER": 0.092783,
+      "WER": 0.232716,
+      "exact_match": 0.070175,
+      "characters": 15671
+    }
+  },
+  "recommended": "incumbent",
+  "delta_cer_document_bootstrap_95": [
+    0.0,
+    0.0
+  ],
+  "checkpoints": {}
+}

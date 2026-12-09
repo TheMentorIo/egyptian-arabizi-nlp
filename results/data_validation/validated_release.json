@@ -1,0 +1,37 @@
+{
+  "partitions": {
+    "review": {
+      "rows": 6589,
+      "franco_characters": 764632,
+      "egyptian_characters": 632958,
+      "tier_1": 6497,
+      "tier_2": 92,
+      "source_ids": 361
+    },
+    "evaluation": {
+      "rows": 355904,
+      "franco_characters": 43234452,
+      "egyptian_characters": 35637569,
+      "tier_1": 347591,
+      "tier_2": 8313,
+      "source_ids": 20124
+    },
+    "tune": {
+      "rows": 113949,
+      "franco_characters": 13511553,
+      "egyptian_characters": 11159000,
+      "tier_1": 111543,
+      "tier_2": 2406,
+      "source_ids": 5955
+    },
+    "train": {
+      "rows": 8885648,
+      "franco_characters": 1077048366,
+      "egyptian_characters": 888581695,
+      "tier_1": 8683505,
+      "tier_2": 202143,
+      "source_ids": 496372
+    }
+  },
+  "source_group_and_passage_overlaps": 0
+}

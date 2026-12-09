@@ -36,3 +36,6 @@ results/data_validation/*
 
 # Large binary snapshots for iterative rollback
 results/iterative/snapshots/
+
+# Editor settings
+.vscode/

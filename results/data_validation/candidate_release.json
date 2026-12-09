@@ -1,0 +1,27 @@
+{
+  "counts": {
+    "reconstructed": 9476206,
+    "train": 8885648,
+    "tier_1": 9149136,
+    "method_eq_line": 3108859,
+    "method_dp_line": 650677,
+    "method_eq_line_sent": 4618768,
+    "overlap_removed": 74466,
+    "tier_2": 212954,
+    "evaluation": 355904,
+    "duplicates_removed": 39650,
+    "method_dp_line_sent": 972912,
+    "method_legacy_clause": 5585,
+    "tune": 113949,
+    "method_local_dp_sent": 1813,
+    "review": 6589,
+    "method_local_dp": 1743,
+    "method_legacy_huge": 1733
+  },
+  "files": {
+    "review": "0998308d3b66985da17576e0a0173961309da8b29ad58cc9ee1ba7d665d93c53",
+    "evaluation": "f1d0c0a591b8850019add89f94116ff46ea3f276a9ff83629bab71629cc6a88c",
+    "tune": "ee628e39a68a188810480ed9d4058756b89d288a19bfe46239a60ec26e8952dc",
+    "train": "a0bbc3b5b370d676e5ffba8234134d1f4105a16ff8b869664619eb2cecf04bd6"
+  }
+}
