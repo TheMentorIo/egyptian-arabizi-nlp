@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import clean_pairs as cleaner
-from clean_pairs import align, records, reviewed
+import cleaning.legacy_v1 as cleaner
+from cleaning.legacy_v1 import align, records, reviewed
 
 
 class CorrespondenceTests(unittest.TestCase):

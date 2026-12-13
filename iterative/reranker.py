@@ -13,7 +13,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 
-from clean_pairs import group
+from cleaning.legacy_v1 import group
 from cleaning.phonetics import ARABIC_RE, LATIN_RE, edit_distance, soft_skeleton
 from iterative.manifests import ITER_ROOT, MANIFEST_DIR, sha256_file
 from modeling.features import align_sentence_indexed, build_context_window

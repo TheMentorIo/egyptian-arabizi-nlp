@@ -3,8 +3,8 @@ import io
 import unittest
 from unittest.mock import patch
 
-from cleaning.data_validation import profile
-from cleaning.revised import recover
+from experiments.data_validation.data_validation import profile
+from experiments.data_validation.revised import recover
 
 
 class TraceabilityTests(unittest.TestCase):
@@ -40,7 +40,7 @@ class TraceabilityTests(unittest.TestCase):
             self.assertEqual(list(recover(dict(ID="1",Franco="32",Egyptian="٣٣"))),[])
 
     def test_numeric_omission_and_equivalent_scripts(self):
-        from cleaning.revised import final_check
+        from experiments.data_validation.revised import final_check
         self.assertFalse(final_check("sana 1992","سنة",1))
         self.assertFalse(final_check("10 12","١٢ ١٠",1))
         self.assertTrue(final_check("3ayz 32","عايز ٣٢",1))
@@ -48,7 +48,7 @@ class TraceabilityTests(unittest.TestCase):
     def test_stale_manifest_and_invalid_offsets(self):
         import tempfile
         from pathlib import Path
-        from cleaning.release import require_manifest, rebuild
+        from experiments.data_validation.release import require_manifest, rebuild
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)
             require_manifest(path,{"source":"a","threshold":1})
@@ -62,12 +62,12 @@ class TraceabilityTests(unittest.TestCase):
     def test_source_groups_fail_closed(self):
         import tempfile
         from pathlib import Path
-        from cleaning.data_validation import frozen_groups
+        from experiments.data_validation.data_validation import frozen_groups
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/"split.csv"
             for value in ("1,x,train\n1,x,train","1,x,train\n2,x,development","1,x,typo"):
                 p.write_text("ID,source_group,split\n"+value+"\n")
-                with patch("cleaning.data_validation.SPLIT",p), self.assertRaises(ValueError):
+                with patch("experiments.data_validation.data_validation.SPLIT",p), self.assertRaises(ValueError):
                     frozen_groups()
 
     def test_statistical_training_tiers(self):
@@ -81,14 +81,14 @@ class TraceabilityTests(unittest.TestCase):
             self.assertEqual(len(list(_iter_clean_train_rows(p,min_sim=.58,max_tier=2))),2)
 
     def test_phonetic_digits_are_preserved(self):
-        from cleaning.revised import final_check
+        from experiments.data_validation.revised import final_check
         self.assertTrue(final_check("mn 72 el sett","من حق الست",1))
         self.assertTrue(final_check("b12 na2wa","ب12 نواة",1))
         self.assertTrue(final_check("3ayz 16 kitab","عايز ستاشر كتاب",1))
 
     def test_partial_source_and_joined_lines(self):
-        from cleaning.revised import locate
-        from cleaning.release import rebuild,compact
+        from experiments.data_validation.revised import locate
+        from experiments.data_validation.release import rebuild,compact
         text="heading\r\n n2l w t7weel\n el ta2a\nfooter"
         spans=locate(text,"n2l w t7weel el ta2a",0)
         self.assertEqual(len(spans),2)
@@ -108,7 +108,7 @@ class TraceabilityTests(unittest.TestCase):
         self.assertEqual(tuple(restored.state_dict()["pe"].shape),(1,96,16))
 
     def test_document_balanced_sample(self):
-        from modeling.sampling_comparison import samples
+        from experiments.data_validation.sampling_comparison import samples
         rows=[dict(ID=str(i),Franco="ana 3ayz aroo7 el gam3a ya sa7by",Egyptian="أنا عايز أروح الجامعة يا صاحبي",
                    tier="1",sim="1.0") for i in range(48)]
         allowed={r["ID"] for r in rows}
@@ -125,7 +125,7 @@ class TraceabilityTests(unittest.TestCase):
         import tempfile
         from contextlib import ExitStack
         from pathlib import Path
-        from cleaning import data_validation as d, release
+        from experiments.data_validation import data_validation as d, release
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as changes:
             root=Path(tmp)
             raw=root/"dataset.csv"
@@ -154,13 +154,13 @@ class TraceabilityTests(unittest.TestCase):
             self.assertEqual(json.loads(before)["counts"]["overlap_removed"],1)
 
     def test_paired_document_interval(self):
-        from modeling.sampling_comparison import paired_interval
+        from experiments.data_validation.sampling_comparison import paired_interval
         self.assertEqual(paired_interval({"1":[2,10]},{"1":[1,10]},20),[-.1,-.1])
         with self.assertRaises(ValueError):
             paired_interval({"1":[1,10]},{"2":[1,10]},20)
 
     def test_full_training_delta_reconciles_per_parent(self):
-        from cleaning.compare_releases import compare
+        from experiments.data_validation.compare_releases import compare
         def row(rid, text, tier="1"):
             return {"ID":rid,"Franco":text,"Egyptian":text,"tier":tier,"source":"eq_line"}
         before=[row("a","keep"),row("a","original"),row("c","only in old")]

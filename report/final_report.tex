@@ -1,0 +1,294 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=0.8in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{listings}
+\usepackage{hyperref}
+\sloppy
+\emergencystretch=2em
+
+\definecolor{cuBlue}{HTML}{1B365D}
+\definecolor{cuTeal}{HTML}{0F766E}
+\definecolor{cuGray}{HTML}{F3F4F6}
+\definecolor{cuBorder}{HTML}{D1D5DB}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=cuBlue,
+  urlcolor=cuTeal,
+  pdftitle={Egyptian Arabizi to Egyptian Arabic Transliteration - Final Project Report},
+  pdfauthor={Cairo University NLP Fall 2026 Team}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{cuGray},
+  frame=single,
+  rulecolor=\color{cuBorder},
+  breaklines=true,
+  columns=flexible
+}
+
+\title{
+  \vspace{-1cm}
+  \textbf{\Large Natural Language Processing (Fall 2026) --- Final Project Report}\\[0.4em]
+  \textbf{\LARGE Egyptian Arabizi (Franco-Arabic) $\rightarrow$ Egyptian Arabic Transliteration}\\[0.3em]
+  \large Unified Workflow, Engineering Decisions, Backoff Hierarchies, Evaluation \& Limitations
+}
+\author{
+  Computer Engineering Department, Faculty of Engineering, Cairo University\\
+  \small Strict Constraint: 100\% Trained from Scratch on Supplied \texttt{dataset.csv} (Zero External Data / Weights)
+}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a cohesive, reproducible, and crash-resumable transliteration system that converts informal Egyptian Arabizi (Franco-Arabic, including phonemic numerals such as \texttt{2, 3, 5, 7, 9} and English loanwords treated as Franco) into Egyptian Arabic script while preserving dialect, punctuation, and non-linguistic spans (URLs, emails, dates, times, and standalone numbers). Built strictly from the supplied \texttt{dataset.csv} ($542{,}947$ multi-line records, zero external datasets or pretrained weights) and unified under a single CLI (\texttt{main.py}) and central configuration (\texttt{config/pipeline\_config.json}), our system progressed through ten engineering phases: (1) recovering $90.65\%$ of usable Franco characters via Cleaning~v2 ($8.88\text{M}$ source-isolated training pairs), (2) building a $1.76\text{M}$-entry statistical Viterbi + 3-gram Arabic language model combined with contextual BiGRU+Attention and Pre-LN Transformer word models + a train-only pairwise contextual reranker, and (3) scaling to a \textbf{Full-Sentence 6+6 Pre-LN Seq2Seq Transformer} (SentencePiece Unigram $8{,}192$ with atomic protected-span tokens, trained on $2.5\text{M}$ raw-orthography sentences and accelerated $11.8\times$ on CPU via exact incremental KV-caching + dynamic \texttt{int8} FFN quantization). On the sealed $10{,}000$-passage evaluation benchmark (\texttt{dev\_eval\_10k.tsv}), the final \texttt{sentence\_transformer} reduces CER from $16.18\%$ (\texttt{baseline\_v1}) and $6.23\%$ (Phase~9 \texttt{hybrid\_final}) down to \textbf{3.78\% CER}, cuts WER to \textbf{10.84\%}, and more than doubles Exact Match to \textbf{30.85\%} ($P(\text{better}) = 1.000$, paired bootstrap $95\%$ CI $[-2.569\%, -2.381\%]$). On clean $1{:}1$ transliteration (\texttt{gold\_test\_500.tsv}), it achieves \textbf{1.25\% CER}, \textbf{95.18\% Word Accuracy}, and \textbf{69.00\% Exact Match}.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{Executive Summary \& Final Model Selection}
+% ==============================================================================
+
+Egyptian Arabizi lacks standardized spelling rules: identical words frequently appear with omitted vowels (\texttt{mn}, \texttt{7d}, \texttt{msh}), doubled vowels (\texttt{kebeer}, \texttt{akheer}), Arabizi consonant numerals (\texttt{2, 3, 3', 5, 6, 6', 7, 7', 8, 9}), proclitic concatenation or hyphenation (\texttt{fel}, \texttt{wel-nas}, \texttt{w10}, \texttt{le-shahr}), or embedded English loanwords (\texttt{org}, \texttt{book}, \texttt{computer}). Under project rules, every linguistic Latin token must be transliterated into Egyptian Arabic script rather than copied in Latin, while structural entities (URLs, emails, dates, times, numbers) must remain verbatim.
+
+To ensure clean software engineering, all cleaning, preparation, training, evaluation, batch submission, and demo UI modules run through a single entry point (\texttt{main.py}), a single configuration file (\texttt{config/pipeline\_config.json}), and a crash-resumable state store (\texttt{results/pipeline\_state.json}).
+
+\begin{table}[h]
+\centering
+\caption{Selected Final Model (\texttt{sentence\_transformer}) Performance Across All Benchmarks}
+\label{tab:headline}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Benchmark Split} & \textbf{Passages} & \textbf{CER $\downarrow$} & \textbf{WER $\downarrow$} & \textbf{Exact Match $\uparrow$} \\
+\midrule
+Sealed Held-Out (\texttt{dev\_eval\_10k.tsv}) & 10,000 & \textbf{3.78\%} & \textbf{10.84\%} & \textbf{30.85\%} \\
+Pure Arabic Held-Out (\texttt{dev\_10k\_no\_latin}) & 9,385 & \textbf{3.53\%} & \textbf{10.50\%} & \textbf{31.84\%} \\
+Literal Subset (\texttt{lit\_92}, $\text{sim} \ge 0.92$) & 6,001 & \textbf{2.45\%} & \textbf{8.18\%} & \textbf{39.08\%} \\
+Tuning Benchmark (\texttt{dev\_tune\_1k.tsv}) & 1,000 & \textbf{3.68\%} & \textbf{11.00\%} & \textbf{29.30\%} \\
+Strictly Unseen Gold (\texttt{gold\_test\_500.tsv}) & 500 & \textbf{1.25\%} & \textbf{4.82\%} & \textbf{69.00\%} \\
+Human Verified Audit (\texttt{verified\_pairs.csv}) & 195 & \textbf{2.80\%} & \textbf{7.62\%} & \textbf{76.41\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Final Selection Justification:} \texttt{sentence\_transformer} is selected as the default submission model because Character Error Rate (CER) is the primary evaluation ranking criterion (\texttt{NLP-Project-F26.pdf}), and \texttt{sentence\_transformer} achieves a $-2.46$ percentage-point absolute ($-39.4\%$ relative) CER reduction, $-7.35\%$ WER reduction, and $2.07\times$ higher Exact Match on \texttt{dev\_eval\_10k.tsv} compared to our strongest statistical+neural hybrid (\texttt{hybrid\_final}), while also halving protected-span character errors ($11 \rightarrow 6$). As a deliberate backoff option, \texttt{hybrid\_final} remains directly selectable via \texttt{--model hybrid\_final} whenever strict deterministic $0$-missing-placeholder guarantees outweigh linguistic CER.
+
+% ==============================================================================
+\section{Unified Workflow \& Repository Architecture}
+% ==============================================================================
+
+Every project stage is accessible through \texttt{main.py} (\texttt{status, all, clean, prepare, train, evaluate, predict, demo}), eliminating manual juggling of disconnected scripts.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=6mm and 6mm,
+  box/.style={rectangle, rounded corners=3pt, draw=cuBlue, fill=cuGray, text width=2.5cm, align=center, font=\scriptsize\sffamily, minimum height=1.05cm},
+  arr/.style={-{Stealth[scale=0.9]}, thick, cuBlue}
+]
+  \node[box] (raw) {\textbf{0. Raw Corpus}\\ \texttt{dataset.csv}\\(542,947 docs)};
+  \node[box, right=of raw] (clean) {\textbf{1. \texttt{clean}}\\ \texttt{clean\_v2} + splits\\+ \texttt{gold\_test\_500}};
+  \node[box, right=of clean] (prep) {\textbf{2. \texttt{prepare}}\\ SentencePiece 2.5M\\+ \texttt{neural\_data\_v3}};
+  \node[box, right=of prep] (train) {\textbf{3. \texttt{train}}\\ \texttt{sentence\_trans}\\or \texttt{hybrid}};
+  \node[box, below=of train] (eval) {\textbf{4. \texttt{evaluate}}\\ CER / WER / EM\\+ Bootstrap CI};
+  \node[box, left=of eval] (pred) {\textbf{5. \texttt{predict}}\\ \texttt{submission.csv}\\or \texttt{--text}};
+  \node[box, left=of pred] (demo) {\textbf{6. \texttt{demo}}\\ Flask Web UI\\or Interactive CLI};
+  \draw[arr] (raw) -- (clean);
+  \draw[arr] (clean) -- (prep);
+  \draw[arr] (prep) -- (train);
+  \draw[arr] (train) -- (eval);
+  \draw[arr] (eval) -- (pred);
+  \draw[arr] (eval) |- (demo);
+\end{tikzpicture}
+\caption{Unified six-stage pipeline coordinated by \texttt{main.py}, \texttt{config/pipeline\_config.json}, and \texttt{pipeline/}.}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Reorganized Repository Folder Structure}
+\label{tab:structure}
+\begin{tabular}{@{}lp{10.5cm}@{}}
+\toprule
+\textbf{Path} & \textbf{Responsibility} \\
+\midrule
+\texttt{main.py}, \texttt{config/} & Unified CLI entry point and central JSON configuration (\texttt{config/pipeline\_config.json}). \\
+\texttt{pipeline/} & Stage orchestrator (\texttt{config.py}, \texttt{state.py}, \texttt{stages.py}) with atomic JSON state tracking and automatic disk-artifact reuse. \\
+\texttt{cleaning/} & Stage~0 corpus cleaners: shard-parallel \texttt{clean\_v2.py}, \texttt{phonetics.py}, and baseline \texttt{legacy\_v1.py} (formerly \texttt{clean\_pairs.py}). \\
+\texttt{modeling/} & Tokenizers, phonetic aligners (\texttt{features.py}), protected-span detector (\texttt{protected\_spans.py}), dataset builders, trainers, and evaluation (\texttt{metrics.py}, \texttt{eval\_suite.py}). \\
+\texttt{modeling/models/} & All 5 model families: \texttt{statistical\_lm.py}, \texttt{seq2seq\_rnn.py}, \texttt{seq2seq\_transformer.py}, \texttt{hybrid\_decoder.py}, \texttt{repair\_stage.py}, \texttt{sentence\_transformer.py}. \\
+\texttt{iterative/} & Controlled single-factor optimizer (\texttt{manifests.py}, \texttt{scorer.py}, \texttt{diagnose.py}, \texttt{reranker.py}, \texttt{runner.py}, \texttt{experiments.py}). \\
+\texttt{experiments/data\_validation/} & Relocated dataset-lineage verification and historical cleaning/sampling benchmarks. \\
+\texttt{notebooks/} & Colab T4 GPU trainer notebook (\texttt{train\_sentence\_transformer\_colab.ipynb}). \\
+\texttt{predict\_submission.py}, \texttt{demo/} & Resumable shard-checkpointed batch CSV CLI and Flask web UI + CLI demo. \\
+\texttt{report/}, \texttt{docs/} & Final LaTeX/PDF report (\texttt{report/final\_report.tex}, \texttt{report/final\_report.pdf}) and stage docs. \\
+\texttt{tests/} & 12 automated test suites ($63$ unit + integration tests). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Every Design Decision \& Rationale}
+% ==============================================================================
+
+\begin{enumerate}
+\item \textbf{Document-Disjoint Source Partitioning (\texttt{source\_split.csv}):} \texttt{dataset.csv} ($542{,}947$ records) contains repeated and overlapping paragraphs across numeric IDs. Grouping by normalized source document ensures zero leakage between training, \texttt{dev\_tune\_1k}, \texttt{dev\_eval\_10k}, and \texttt{gold\_test\_500} (verified $0/0/0$ exact/input/group overlaps in \texttt{split\_audit.json}).
+\item \textbf{Cleaning v1 $\rightarrow$ Cleaning v2 ($3.66\% \rightarrow 90.65\%$ Franco Char Recovery):} \texttt{legacy\_v1.py} kept only $3.66\%$ of raw Franco characters due to asymmetric vowel deletion (\texttt{FR\_MAP} stripped \texttt{a/e/i/o/u} while \texttt{AR\_MAP} kept Arabic weak letters \emph{alif/waw/yaa}). Fixing consonant skeleton normalization (\texttt{phonetics.py}), clause alignment, and hallucination filtering recovered $8{,}884{,}109$ training pairs and $469{,}612$ dev pairs.
+\item \textbf{Preserving Meaningful Arabizi Numerals:} Digits inside alphanumeric tokens (\texttt{3ayez}, \texttt{7'las}, \texttt{2ool}, \texttt{5twa}) represent pharyngeal/glottal Arabic consonants and are never stripped. Only standalone numeric spans (\texttt{007}, \texttt{2020-05-19}, \texttt{3:49 pm}) are masked for verbatim copying.
+\item \textbf{English-as-Franco Domain Rule:} Embedded English loanwords (\texttt{org}, \texttt{book}, \texttt{software}, \texttt{computer}) are mapped phonetically into Egyptian Arabic script rather than copied in Latin, keeping Latin leftover words at $0\%$ on statistical/hybrid models and $0.13\%$ ($222/167\text{k}$ tokens, mostly inside mixed noise references) on the Sentence Transformer.
+\item \textbf{Five Feature Representations Investigated:}
+  \begin{itemize}
+    \item \emph{F1 Word Unigrams:} Fast exact lookup ($91.01\%$ \texttt{gold\_500} WordAcc), fails on OOV variants and homographs ($13.62\%$ \texttt{dev\_10k} CER).
+    \item \emph{F2 Hierarchical 1--5 Char N-grams:} Eliminates Latin leftovers ($0$), weak sentence-level fluency ($14.46\%$ CER).
+    \item \emph{F3 Character Embeddings + BiGRU+Attention:} Models unseen words ($10.74\%$ CER), lacks neighboring context.
+    \item \emph{F4 $\pm 8$-Char Contextual Window + Word Embeddings:} Improves ambiguous words (\texttt{rnn\_context}: $10.27\%$ CER, $81.70\%$ \texttt{gold\_500} WordAcc), limited by narrow context and absent Arabic target context.
+    \item \emph{F5 Full-Sentence SentencePiece Unigram ($8{,}192$) + Byte Fallback:} Captures full sentence syntax on both source and target sides with lossless UTF-8 fallback and 16 atomic user-defined sentinel symbols (\texttt{SPAN\_0}..\texttt{SPAN\_15}, Unicode \texttt{U+27E6..U+27E7}) for protected spans.
+  \end{itemize}
+\item \textbf{Diagnosing Word-Level Hybrid Ceilings ($6.42\% \rightarrow 6.23\%$):} Error decomposition on \texttt{dev\_tune\_1k} showed \texttt{hybrid\_final} suffered from two structural bottlenecks: (a) statistical alignment stripped Arabic diacritics (\texttt{DIACRITICS\_RE}), losing tanween-\emph{fathatan} ($146$ char errors on $1\text{k}$ rows) and reinforcing skewed lexicon priors; and (b) $52.7\%$ of errors were \emph{candidate\_ranking} even though $67.5\%$ of oracle words existed in the candidate pool.
+\item \textbf{Protected-Span Precedence Detector (\texttt{protected\_spans.py}):} Matches spans in strict priority \texttt{url > email > date > time > number}, excluding Franco apostrophe digraphs (\texttt{3'areeba}, \texttt{7'las}) and glued proclitic+digits (\texttt{w10}).
+\item \textbf{Colab GPU Full-Sentence 6+6 Pre-LN Transformer:} Prepared $2{,}500{,}000$ clean sentences ($\text{sim} \ge 0.85$, preserving raw Arabic tanween/hamzas, rejecting $>20\%$ Latin noise in Arabic refs) and trained a 6+6 Pre-LN Transformer ($\text{d\_model}=512, n_{\text{head}}=8, d_{\text{ff}}=2048$, weight-tied embeddings, $\sim 45\text{M}$ params) for 2 epochs ($16{,}000$ steps, best val CER $3.64\%$) on Colab T4 GPU.
+\item \textbf{CPU Decoding Speedup ($11.8\times$ via KV-Cache + \texttt{int8}):} Recomputing full decoder prefixes on CPU at \texttt{beam=4} took $145.3\text{s}$ per $100$ rows ($\approx 242\text{ min}$ for $10\text{k}$). Adding exact incremental cross+self KV-caching (\texttt{\_precompute\_cross\_kv}, \texttt{\_decode\_step\_cached}, verified $<10^{-4}$ max logit diff vs uncached \texttt{forward}) plus dynamic \texttt{int8} quantization of Linear FFN/LM weights (\texttt{mha.set\_fastpath\_enabled(False)}) cut $100$-row CPU time to $12.3\text{s}$ ($7.29$--$8.15\text{ rows/s}$) and reduced checkpoint footprint from $553.4\text{ MB}$ to $184.4\text{ MB}$ (\texttt{sentence\_transformer\_infer.pt}).
+\end{enumerate}
+
+% ==============================================================================
+\section{Experimental Progression, Statistical Validation \& Examples}
+% ==============================================================================
+
+\begin{table}[h]
+\centering
+\scriptsize
+\caption{Full System Comparison Across Sealed Held-Out, Literal, Gold-500, and Audit Benchmarks}
+\label{tab:all_models}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\textbf{System} & \textbf{10k CER$\downarrow$} & \textbf{10k WER$\downarrow$} & \textbf{10k EM$\uparrow$} & \textbf{lit\_92 CER$\downarrow$} & \textbf{Gold WAcc$\uparrow$} & \textbf{Gold CAcc$\uparrow$} & \textbf{ver\_195 CER$\downarrow$} & \textbf{ver\_195 EM$\uparrow$} \\
+\midrule
+\texttt{baseline\_v1} & 16.18\% & 48.90\% & 1.82\% & 13.50\% & 70.29\% & 89.98\% & \textbf{2.61\%} & 62.56\% \\
+\texttt{stat\_word\_unigram} (F1) & 13.62\% & 26.19\% & 8.61\% & 10.03\% & 91.01\% & 94.69\% & 5.15\% & 67.69\% \\
+\texttt{stat\_char\_ngram} (F2) & 14.46\% & 62.17\% & 1.33\% & 12.45\% & 60.11\% & 92.33\% & 10.67\% & 13.85\% \\
+\texttt{rnn\_char} (F3+M2) & 10.74\% & 37.00\% & 3.37\% & 8.61\% & 79.00\% & 95.10\% & 5.84\% & 36.92\% \\
+\texttt{rnn\_context} (F4+M2 v3) & 10.27\% & 35.12\% & 3.71\% & 8.09\% & 81.70\% & 95.75\% & 5.29\% & 46.67\% \\
+\texttt{transformer\_context} (F4+M3 v3) & 10.56\% & 35.30\% & 3.69\% & 8.38\% & 81.52\% & 95.57\% & 5.70\% & 44.62\% \\
+\texttt{stat\_viterbi\_lm} (M1 v4) & 6.67\% & 19.19\% & 13.15\% & 4.54\% & 94.01\% & 98.49\% & 3.06\% & 71.79\% \\
+\texttt{hybrid\_no\_repair} (M4) & 6.50\% & 18.69\% & 13.72\% & 4.39\% & 94.54\% & 98.66\% & 2.91\% & 74.36\% \\
+\texttt{hybrid\_final} (v4 baseline) & 6.42\% & 18.30\% & 14.46\% & 4.30\% & 95.09\% & \textbf{98.79\%} & 2.90\% & 75.38\% \\
+\texttt{hybrid\_final} (Phase 9 promoted) & 6.23\% & 18.19\% & 14.92\% & 4.04\% & --- & --- & --- & --- \\
+\textbf{\texttt{sentence\_transformer} (Selected)} & \textbf{3.78\%} & \textbf{10.84\%} & \textbf{30.85\%} & \textbf{2.45\%} & \textbf{95.18\%} & 98.75\% & 2.80\% & \textbf{76.41\%} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Phase 9 Controlled Single-Factor Iterative Loop on Frozen \texttt{dev\_tune\_1k} ($97{,}000$ Ling Chars)}
+\label{tab:phase9}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}cllrrr@{}}
+\toprule
+\textbf{Round} & \textbf{Winner ID} & \textbf{Single Factor Applied} & \textbf{Ling Errs} & \textbf{$\Delta$} & \textbf{Full CER} \\
+\midrule
+0 & \texttt{baseline\_hybrid\_final} & Frozen v4 baseline snapshot & 5,700 & --- & 6.007\% \\
+1 & \texttt{r1\_reranker\_linear} & Train-only pairwise contextual linear reranker & 5,612 & -88 & 5.918\% \\
+2 & \texttt{r2\_dual\_neural\_oov} & RNN+Transformer OOV + char top-4 & 5,588 & -24 & 5.894\% \\
+3 & \texttt{r3\_protected\_spans} & Shared URL/email/date/time/number masking & 5,568 & -20 & 5.688\% \\
+4 & \texttt{r4\_wide\_beam\_ambig} & \texttt{beam\_width=12}, \texttt{ambig\_thresh=0.98} & 5,554 & -14 & 5.674\% \\
+5 & \texttt{r5\_ambig\_neural\_oov\_rescue} & Inject RNN pred when lex $\log p < -0.6$ & \textbf{5,549} & -5 & \textbf{5.669\%} \\
+6 & \emph{Plateau Reached} & All 4 remaining single factors $\ge 5{,}550$ & 5,549 & 0 & 5.669\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textbf{Paired Bootstrap Significance (\texttt{dev\_eval\_10k}, $n_{\text{boot}}=2{,}000$, seed $261128$):}
+\begin{itemize}
+  \item \textbf{Phase 9 \texttt{hybrid\_final} vs Baseline:} Linguistic char errors $60{,}603 \rightarrow 59{,}608$, observed $\Delta\text{CER} = -0.1036\%$, $95\%$ CI $[-0.1218\%, -0.0854\%]$, $P(\text{better}) = 1.000$.
+  \item \textbf{Phase 10 \texttt{sentence\_transformer} vs Phase 9 \texttt{hybrid\_final}:} Linguistic char errors $60{,}406 \rightarrow 36{,}600$, observed $\Delta\text{CER} = -2.4782\%$, $95\%$ CI $[-2.5688\%, -2.3807\%]$, $P(\text{better}) = 1.000$. Length buckets on \texttt{dev\_eval\_10k}: $1$--$5$ words $= 4.36\%$ CER / $63.64\%$ EM; $6$--$15$ words $= 3.92\%$ CER / $39.59\%$ EM; $16+$ words $= 3.72\%$ CER / $20.77\%$ EM.
+\end{itemize}
+
+Figure~\ref{fig:arabic_ex} renders the HarfBuzz-shaped Arabic outputs of \texttt{sentence\_transformer} on the four official specification examples (\texttt{NLP-Project-F26.pdf}, Page~2) alongside English-as-Franco, contextual disambiguation, tanween preservation, and protected-span copying tests.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{report/figures/arabic_examples.png}
+\caption{Qualitative outputs on official specification examples ($3/4$ exact + hamza variant) and core linguistic edge cases rendered with \texttt{Noto Naskh Arabic} + HarfBuzz shaping.}
+\label{fig:arabic_ex}
+\end{figure}
+
+% ==============================================================================
+\section{Backoff, Fallback \& Recovery Hierarchies}
+% ==============================================================================
+
+Production reliability across noisy web inputs, OOV spellings, and CPU vs GPU hardware relies on four explicit backoff layers:
+
+\begin{enumerate}
+\item \textbf{Statistical \& Hybrid Decoding Backoff (\texttt{statistical\_lm.py}, \texttt{hybrid\_decoder.py}):}
+  \begin{enumerate}
+    \item \emph{Tier 1 (Attested Lexicon + Contextual Rerank):} Attested Franco token candidates scored jointly by Viterbi 3-gram Arabic LM + gated BiGRU/Transformer log-probabilities + Stage~5 train-only pairwise linear reranker (\texttt{reranker\_v1.json}).
+    \item \emph{Tier 2 (2:1 Proclitic Consistency Rescue):} Unattested fused proclitic+stem words (\texttt{fel}, \texttt{wel}, \texttt{bel}, \texttt{ll}) split dynamically using attested unigram priors.
+    \item \emph{Tier 3 (Dual Neural + Hierarchical Char Transducer OOV Backoff):} Unknown words merge greedy RNN + Transformer predictions with top-4 hierarchical $1$--$5$-gram char candidates rescored under the Arabic LM. Ambiguous lexicon entries with top log-prob $< -0.6$ also inject greedy RNN predictions (\texttt{ambig\_neural\_oov\_rescue}).
+    \item \emph{Tier 4 (N-gram Smoothing Backoff):} Trigram $P(w_i \mid w_{i-2}, w_{i-1}) \rightarrow$ bigram $P(w_i \mid w_{i-1}) \rightarrow$ unigram $P(w_i) \rightarrow$ floor log-probability.
+  \end{enumerate}
+\item \textbf{Seq2Seq Subword \& Loop Backoff (\texttt{sentence\_transformer.py}):}
+  \begin{itemize}
+    \item Any unseen symbol or emoji falls back losslessly to SentencePiece UTF-8 \texttt{byte\_fallback} tokens (\texttt{<0x00>}..\texttt{<0xFF>}).
+    \item Batched beam search enforces an anti-repetition loop guard (\texttt{\_has\_repeat\_loop} pruning $k \in \{2,3,4\}$-token cycles or $6+$ identical tokens) and suppresses step-0 empty \texttt{EOS}.
+  \end{itemize}
+\item \textbf{Protected-Span Masking Backoff (\texttt{protected\_spans.py}, \texttt{prepare\_sentence\_data.py}):}
+  \begin{itemize}
+    \item Primary sentinel brackets (\texttt{U+27E6idU+27E7}) back off to Private Use Area delimiters (\texttt{U+E000idU+E001}) when collision brackets exist in raw text.
+    \item During training-pair masking, if $>16$ spans appear or any detected span cannot match monotonically with valid digit boundaries in Arabic, the pair falls back cleanly to unmasked text rather than teaching misaligned sentinels.
+  \end{itemize}
+\item \textbf{Hardware, Model \& Crash-Resume Fallback (\texttt{pipeline/}, \texttt{eval\_suite.py}):}
+  \begin{itemize}
+    \item Model loader prefers compact \texttt{sentence\_transformer\_infer.pt} ($184.4\text{ MB}$), backs off to \texttt{sentence\_transformer\_best.pt} ($553.4\text{ MB}$), and selects CUDA FP32/BF16 on GPU or KV-cached dynamic \texttt{int8} on CPU.
+    \item \texttt{--model hybrid\_final} provides an instant lexical fallback, and \texttt{results/iterative/snapshots/baseline\_hybrid\_final/} preserves the exact pre-Phase-9 state. All stage runners (\texttt{pipeline/state.py}) and CSV submission shards (\texttt{predict\_submission.py}) write atomically via \texttt{.tmp} + \texttt{os.replace} for clean resumption.
+  \end{itemize}
+\end{enumerate}
+
+% ==============================================================================
+\section{Error Analysis \& Known Limitations}
+% ==============================================================================
+
+\begin{enumerate}
+\item \textbf{Source Paraphrase \& Untranslated English Noise Floor:} Roughly $25\%$ of \texttt{hybrid\_final} errors on \texttt{dev\_tune\_1k} ($1{,}373 / 5{,}549$ across 66 passages) arise from paraphrased or partially untranslated web-scraped ground truth in \texttt{dataset.csv} (e.g., Latin \texttt{2nd Halloween} preserved in the Arabic target, or \texttt{35 sana} paired with Arabic \emph{35 seconds}). This creates an irreducible noise floor of $\approx 1.5$--$2.5\%$ CER on raw \texttt{dev\_eval\_10k} versus $1.25\%$ CER on clean $1{:}1$ \texttt{gold\_test\_500}.
+\item \textbf{Seq2Seq Protected-Span Omission Tradeoff:} While \texttt{sentence\_transformer} halves protected-span character errors relative to \texttt{hybrid\_final} ($11 \rightarrow 6$, $0$ false protections across $10{,}000$ passages), unconstrained Seq2Seq decoding omitted $39$ out of $2{,}744$ sentinel placeholders ($1.4\%$, giving \texttt{expected\_copy\_failures} $= 198$ vs $138$ on \texttt{hybrid\_final}, where $159$ are repeated short numbers and $39$ are missing placeholders). Adding hybrid fallback when \texttt{restore\_protected\_spans} reports \texttt{missing\_ids} is straightforward future work.
+\item \textbf{Egyptian Arabic Orthographic Variation:} As seen in \texttt{enta 3amel eh?} (Figure~\ref{fig:arabic_ex}), spontaneous Egyptian writing alternates hamza forms and final \emph{taa marbuta}. After normalizing hamza/\emph{taa marbuta}, \texttt{sentence\_transformer} \texttt{dev\_eval\_10k} CER drops further from $3.78\%$ to $3.54\%$.
+\item \textbf{Colab GPU Compute Budget:} Due to T4 session limits, the Sentence Transformer trained on $2.5\text{M}$ of the $7.29\text{M}$ eligible pairs for $2$ epochs ($16{,}000$ steps). Continuing training across the full $7.29\text{M}$ pairs for $3+$ epochs with \texttt{--resume} can lower CER further.
+\end{enumerate}
+
+% ==============================================================================
+\section{Final Deliverables \& Verification Checklist}
+% ==============================================================================
+
+All four deliverables specified in \texttt{NLP-Project-F26.pdf} (Page~4) are complete and verified:
+\begin{itemize}
+  \item \textbf{1. Final Project Document:} \texttt{report/final\_report.tex} and compiled \texttt{report/final\_report.pdf} (alongside \texttt{README.md}, \texttt{PROGRESS.md}, and \texttt{docs/}).
+  \item \textbf{2. Unified Code \& Notebooks:} Cleanly organized around \texttt{main.py}, \texttt{config/pipeline\_config.json}, \texttt{pipeline/}, \texttt{cleaning/}, \texttt{modeling/}, \texttt{iterative/}, \texttt{experiments/}, and \texttt{notebooks/train\_sentence\_transformer\_colab.ipynb}.
+  \item \textbf{3. Final Trained Checkpoints (\texttt{results/models/}):} Compact \texttt{sentence\_transformer\_infer.pt} ($184.4\text{ MB}$), \texttt{spm\_franco\_ar.model} ($371\text{ KB}$), plus complete \texttt{hybrid\_final} weights (\texttt{statistical\_lm.pkl.gz}, \texttt{rnn\_context\_best.pt}, \texttt{transformer\_context\_best.pt}, \texttt{reranker\_v1.json}, \texttt{hybrid\_config.json}).
+  \item \textbf{4. Working Demo, Submission CLI \& Tests:}
+    \begin{itemize}
+      \item \texttt{python main.py predict --input test.csv --output submission.csv}: verified on a 10-row multi-line CSV ($10/10$ non-empty Arabic rows, exact ID ordering, blank lines and protected spans preserved).
+      \item \texttt{python main.py demo}: verified CLI mode and Flask API (\texttt{GET /health}, \texttt{POST /api/transliterate} HTTP~200).
+      \item \textbf{Automated Test Suite:} $63/63$ unit and integration tests passing via \texttt{python -m unittest discover -s tests -v}.
+    \end{itemize}
+\end{itemize}
+
+\end{document}

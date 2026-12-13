@@ -11,6 +11,9 @@ if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 
 from modeling.eval_suite import load_predictor
+from pipeline.config import load_config
+
+DEFAULT_MODEL = str(load_config().get("default_model", "sentence_transformer"))
 
 SUPPORTED_MODELS = (
     "sentence_transformer",
@@ -32,7 +35,7 @@ def get_model(name: str):
     return _MODEL_CACHE[name]
 
 
-def translate_text(text: str, model_name: str = "sentence_transformer") -> str:
+def translate_text(text: str, model_name: str = DEFAULT_MODEL) -> str:
     obj = get_model(model_name)
     lines = text.splitlines()
     if not lines:
@@ -59,7 +62,7 @@ def create_app() -> Flask:
     def api_transliterate():
         payload = request.get_json(silent=True) or {}
         text = str(payload.get("text", ""))
-        model_name = str(payload.get("model", "sentence_transformer"))
+        model_name = str(payload.get("model", DEFAULT_MODEL))
         compare = bool(payload.get("compare", False))
         if model_name not in SUPPORTED_MODELS:
             return jsonify({"error": f"Unknown model '{model_name}'"}), 400
@@ -101,7 +104,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=5000)
-    parser.add_argument("--model", default="sentence_transformer", choices=SUPPORTED_MODELS)
+    parser.add_argument("--model", default=DEFAULT_MODEL, choices=SUPPORTED_MODELS)
     parser.add_argument("--cli", action="store_true")
     parser.add_argument("--text", type=str, default=None)
     args = parser.parse_args()

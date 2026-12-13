@@ -42,3 +42,10 @@ results/iterative/snapshots/
 
 # Large per-passage evaluation predictions
 results/experiments/*_preds.jsonl
+
+# Runtime pipeline state & LaTeX build intermediates
+results/pipeline_state.json
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc

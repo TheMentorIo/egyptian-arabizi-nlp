@@ -5,10 +5,10 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from cleaning.data_validation import OUT, PROJECT, digest, publish
-from cleaning.partitions import entries
+from experiments.data_validation.data_validation import OUT, PROJECT, digest, publish
+from experiments.data_validation.partitions import entries
 from cleaning.phonetics import edit_distance
-from cleaning.release import require_manifest
+from experiments.data_validation.release import require_manifest
 from modeling.metrics import evaluate_predictions
 
 

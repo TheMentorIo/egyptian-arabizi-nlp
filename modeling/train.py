@@ -11,7 +11,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
-from clean_pairs import group, records, sound, word_groups
+from cleaning.legacy_v1 import group, records, sound, word_groups
 
 OUT = PROJECT / "results/modeling"
 PAIRS = PROJECT / "results/pairs/provisional_pairs.csv"

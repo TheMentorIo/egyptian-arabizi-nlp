@@ -15,7 +15,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 
-from clean_pairs import align as legacy_align, group, records
+from cleaning.legacy_v1 import align as legacy_align, group, records
 from cleaning.phonetics import (
     ARABIC_RE,
     LATIN_RE,

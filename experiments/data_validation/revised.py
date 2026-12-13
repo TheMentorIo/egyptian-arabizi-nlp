@@ -5,10 +5,10 @@ import re
 from collections import Counter
 from itertools import groupby
 
-from clean_pairs import group, records
+from cleaning.legacy_v1 import group, records
 from cleaning import clean_v2 as old
 from cleaning.phonetics import EASTERN_DIGITS
-from cleaning.data_validation import RAW, OUT, frozen_groups, publish
+from experiments.data_validation.data_validation import RAW, OUT, frozen_groups, publish
 
 
 def components(text):

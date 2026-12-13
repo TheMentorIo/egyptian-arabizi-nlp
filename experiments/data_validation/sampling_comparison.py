@@ -6,10 +6,10 @@ from collections import Counter, deque
 from itertools import groupby
 from pathlib import Path
 
-from cleaning.data_validation import PROJECT, OUT, digest, publish
-from cleaning.partitions import entries
-from cleaning.release import require_manifest
-from modeling.cleaning_comparison import benchmark,measure
+from experiments.data_validation.data_validation import PROJECT, OUT, digest, publish
+from experiments.data_validation.partitions import entries
+from experiments.data_validation.release import require_manifest
+from experiments.data_validation.cleaning_comparison import benchmark,measure
 from modeling.features import CharVocab
 from modeling.neural_data import neural_words
 

@@ -15,7 +15,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 
-from clean_pairs import group
+from cleaning.legacy_v1 import group
 from cleaning.phonetics import EASTERN_DIGITS
 from modeling.metrics import WORD_SPLIT_RE
 from modeling.protected_spans import DETECTOR_VERSION, detect_protected_spans

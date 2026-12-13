@@ -12,6 +12,12 @@ if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 
 from modeling.eval_suite import load_predictor
+from pipeline.config import load_config
+
+_PIPELINE_CFG = load_config()
+DEFAULT_MODEL = str(_PIPELINE_CFG.get("default_model", "sentence_transformer"))
+DEFAULT_CHUNK_SIZE = int(_PIPELINE_CFG.get("predict", {}).get("chunk_size", 2000))
+DEFAULT_BATCH_SIZE = int(_PIPELINE_CFG.get("predict", {}).get("batch_size", 32))
 
 csv.field_size_limit(2**31 - 1)
 
@@ -58,9 +64,9 @@ def _predict_multiline_chunk(
 def generate_submission(
     input_path: Path,
     output_path: Path,
-    model_name: str = "sentence_transformer",
-    chunk_size: int = 2000,
-    batch_size: int = 256,
+    model_name: str = DEFAULT_MODEL,
+    chunk_size: int = DEFAULT_CHUNK_SIZE,
+    batch_size: int = DEFAULT_BATCH_SIZE,
     resume: bool = True,
     keep_shards: bool = False,
     predictor_override=None,
@@ -160,7 +166,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="Output submission CSV")
     parser.add_argument(
         "--model",
-        default="sentence_transformer",
+        default=DEFAULT_MODEL,
         choices=(
             "sentence_transformer",
             "hybrid_final",
@@ -171,8 +177,8 @@ def main():
             "baseline_v1",
         ),
     )
-    parser.add_argument("--chunk-size", type=int, default=2000)
-    parser.add_argument("--batch-size", type=int, default=256)
+    parser.add_argument("--chunk-size", type=int, default=DEFAULT_CHUNK_SIZE)
+    parser.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
     parser.add_argument("--resume", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--keep-shards", action="store_true")
     args = parser.parse_args()

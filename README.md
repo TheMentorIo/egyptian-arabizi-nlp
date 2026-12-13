@@ -76,7 +76,9 @@ Evaluated on **10,000 unbiased held-out sentences** (`results/pairs_v2/dev_eval_
 - On `dev_eval_10k_no_latin` (9,385 pure-Arabic-reference sentences), `hybrid_final` scores **5.65% CER**, **17.45% WER**, and **15.41% Exact Match**.
 - On legacy `dev_v1_61k`, `hybrid_final` achieves **2.57% CER**, **7.44% WER**, and **72.22% Exact Match**.
 
-## Quickstart
+## Quickstart — Unified Workflow (`main.py`)
+
+Everything runs through a single CLI ([main.py](main.py)), one central configuration ([config/pipeline_config.json](config/pipeline_config.json)), and crash-resumable state tracking (`pipeline/state.py`):
 
 ### 1. Environment Setup
 ```sh
@@ -84,68 +86,50 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-### 2. Interactive Demo (Web UI & CLI)
+### 2. One-Command Workflow
 ```sh
-# Flask web UI at http://127.0.0.1:5000 (supports live model comparison)
-.venv/bin/python demo/app.py --host 127.0.0.1 --port 5000
+# Check full pipeline health, trained checkpoints & disk artifacts
+.venv/bin/python main.py status
 
-# Interactive CLI or single sentence
-.venv/bin/python demo/app.py --cli
-.venv/bin/python demo/app.py --text "enta 3amel eh? org book w ba3deen w10 le-shahr"
+# End-to-end pipeline (clean -> prepare -> train -> evaluate, skipping completed artifacts)
+.venv/bin/python main.py all --resume
+
+# Run individual stages cleanly
+.venv/bin/python main.py clean --resume                          # Stage 1: Cleaning v2 + splits + gold_500
+.venv/bin/python main.py prepare --target sentence_transformer   # Stage 2: 2.5M masked sentence dataset
+.venv/bin/python main.py train --target sentence_transformer     # Stage 3: Resumable training (--target hybrid | all)
+.venv/bin/python main.py evaluate --model sentence_transformer   # Stage 4: CER / WER / EM + PDF examples
+
+# Single-sentence inference or resumable hidden test submission (Stage 5)
+.venv/bin/python main.py predict --text "enta 3amel eh? org book w10 le-shahr"
+.venv/bin/python main.py predict --input test.csv --output submission.csv --resume
+
+# Interactive Flask Web UI at http://127.0.0.1:5000 or CLI demo (Stage 6)
+.venv/bin/python main.py demo --port 5000
+.venv/bin/python main.py demo --cli
 ```
 
-### 3. Generate Hidden Test-Set Submission
+### 3. Legacy / Standalone Reproducibility & Tests
 ```sh
-.venv/bin/python predict_submission.py --input test.csv --output submission.csv --model sentence_transformer --resume
-```
-Supports multi-line paragraphs, atomic shard checkpointing (`--resume`), and automatic ID/row verification.
+# Google Colab T4 GPU training (uploads train_sent.tsv.gz + spm_corpus.txt from Stage 2)
+# -> See notebooks/train_sentence_transformer_colab.ipynb
 
-### 4. Reproducing Cleaning, Gold Test & Training (All Resumable)
-```sh
-# Phase 1: Cleaning v2 (90.65% Franco chars kept -> 8.88M train / 470k dev pairs)
-.venv/bin/python cleaning/clean_v2.py --workers 4 --chunk-size 10000 --resume
+# Compile final LaTeX/PDF report
+python3 report/build_arabic_assets.py
+pdflatex -interaction=nonstopmode -output-directory=report report/final_report.tex
 
-# Build 500-record strictly unseen gold test set (450 strict review.tsv + 50 GOLD_EDGE_50)
-.venv/bin/python modeling/build_gold_test.py
-
-# Statistical Viterbi + 3-gram Arabic LM (v4 alignment + proclitic consistency rescue)
-.venv/bin/python modeling/models/statistical_lm.py --min-sim 0.80 --workers 3 --chunk-size 500000 --output results/models/statistical_lm.pkl.gz --work-dir results/models/stat_lm_v4_work --resume
-
-# Strict 1:1 Neural Data v3 (140k/5k) + PyTorch BiGRU+Attn & 3+3 Pre-LN Transformer
-.venv/bin/python modeling/neural_data.py --output-dir results/models/neural_data_v3 --train-size 140000 --val-size 5000 --resume
-.venv/bin/python modeling/train_neural.py --model rnn --features context --data-dir results/models/neural_data_v3 --run-name rnn_context --epochs 8 --batch-size 256 --lr 3e-3 --hidden-dim 160 --num-layers 2 --resume
-.venv/bin/python modeling/train_neural.py --model transformer --features context --data-dir results/models/neural_data_v3 --run-name transformer_context --epochs 8 --batch-size 256 --lr 2.5e-3 --num-layers 3 --resume
-
-# Tune Hybrid Ensemble (Stat + RNN + Transformer) + Stage 5 PostDecodeRepairer, then evaluate
-.venv/bin/python modeling/models/hybrid_decoder.py --tune
-.venv/bin/python modeling/eval_suite.py --models baseline_v1 stat_word_unigram stat_char_ngram stat_viterbi_lm --output results/experiments/model1_eval.json
-.venv/bin/python modeling/eval_suite.py --models rnn_char rnn_context transformer_context --output results/experiments/milestone3_eval.json
-.venv/bin/python modeling/eval_suite.py --models hybrid_no_repair hybrid_final --include-dev-v1 --output results/experiments/hybrid_full_eval.json
-.venv/bin/python modeling/error_analysis.py
-```
-
-### 5. Full-Sentence Seq2Seq Transformer (Colab GPU Training)
-To surpass word-level hybrid limits (modelling full-sentence Arabic semantics and preserving tanween/orthography without alignment stripping):
-```sh
-# Step 1 (local): Prepare up to 2.5M high-similarity protected-span masked sentences
-.venv/bin/python modeling/prepare_sentence_data.py --max-rows 2500000
-
-# Step 2 (Colab GPU): Open notebooks/train_sentence_transformer_colab.ipynb, mount Drive,
-# and run resumable training (`modeling/train_sentence_transformer.py --resume`)
-```
-Once `sentence_transformer_best.pt` and `spm_franco_ar.model` are saved to `results/models/`, run inference via `--model sentence_transformer` in [predict_submission.py](predict_submission.py) or [demo/app.py](demo/app.py).
-
-### 6. Run Tests
-```sh
+# Run all 63 unit & integration tests
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
 ## Key Project Files
 
-- **Report & Tracking:** [Documentation Hub](docs/README.md) · [Problems & Solutions](docs/problems_and_solutions.md) · [Final Project Document](docs/final_report.md) · [Error Analysis](results/experiments/error_analysis.md) · [Progress & Runbook](PROGRESS.md)
+- **Final Project Report (LaTeX + PDF):** [PDF Report](report/final_report.pdf) · [LaTeX Source](report/final_report.tex) · [Markdown Report](docs/final_report.md)
+- **Unified Entry Point & Orchestration:** [Main CLI](main.py) · [Pipeline Config](config/pipeline_config.json) · [Stage Orchestrator](pipeline/stages.py) · [State Tracker](pipeline/state.py)
+- **Report & Tracking:** [Documentation Hub](docs/README.md) · [Problems & Solutions](docs/problems_and_solutions.md) · [Error Analysis](results/experiments/error_analysis.md) · [Progress & Runbook](PROGRESS.md)
 - **Stage Docs:** [Stage 0 Cleaning](docs/stage_0_data_cleaning.md) · [Stage 1 Features](docs/stage_1_features_and_alignment.md) · [Stage 2 Stat LM](docs/stage_2_statistical_lm.md) · [Stage 3 Neural](docs/stage_3_neural_models.md) · [Stage 4 & 5 Hybrid/Repair](docs/stage_4_5_hybrid_and_repair.md) · [Eval & Deployment](docs/evaluation_and_deployment.md)
-- **Data Cleaning & Gold Benchmark:** [Cleaning v2](cleaning/clean_v2.py) · [Phonetics v2](cleaning/phonetics.py) · [Gold Test 500 Builder](modeling/build_gold_test.py) · [Original v1 Cleaner](clean_pairs.py)
-- **Features & Evaluation:** [Features & Aligners](modeling/features.py) · [Metrics & Taxonomy](modeling/metrics.py) · [Evaluation Suite](modeling/eval_suite.py) · [Error Analysis](modeling/error_analysis.py)
-- **Models & Repair:** [Statistical Viterbi+LM (M1)](modeling/models/statistical_lm.py) · [BiGRU+Attention (M2)](modeling/models/seq2seq_rnn.py) · [Transformer (M3)](modeling/models/seq2seq_transformer.py) · [Hybrid Decoder (M4)](modeling/models/hybrid_decoder.py) · [Stage 5 Post-Decode Repair (M5)](modeling/models/repair_stage.py) · [Protected Spans](modeling/protected_spans.py) · [Sentence Transformer](modeling/models/sentence_transformer.py) · [Colab Trainer Notebook](notebooks/train_sentence_transformer_colab.ipynb) · [PyTorch Trainer](modeling/train_neural.py)
-- **Iterative Optimization (`PLAN.md`):** [Plan](PLAN.md) · [Manifests](iterative/manifests.py) · [Deterministic Scorer](iterative/scorer.py) · [Diagnostics](iterative/diagnose.py) · [Reranker](iterative/reranker.py) · [Runner](iterative/runner.py) · [Experiments](iterative/experiments.py)
-- **Deliverables:** [Submission CLI](predict_submission.py) · [Flask/CLI Demo](demo/app.py) · [Unit Tests](tests/)
+- **Data Cleaning & Preparation:** [Cleaning v2](cleaning/clean_v2.py) · [Phonetics v2](cleaning/phonetics.py) · [Sentence Data Builder](modeling/prepare_sentence_data.py) · [Gold Test 500 Builder](modeling/build_gold_test.py) · [Legacy v1 Cleaner](cleaning/legacy_v1.py)
+- **Features & Evaluation:** [Features & Aligners](modeling/features.py) · [Protected Spans](modeling/protected_spans.py) · [Metrics & Taxonomy](modeling/metrics.py) · [Evaluation Suite](modeling/eval_suite.py) · [Error Analysis](modeling/error_analysis.py)
+- **Models & Trainers:** [Sentence Transformer (Selected)](modeling/models/sentence_transformer.py) · [Sentence Trainer](modeling/train_sentence_transformer.py) · [Colab Notebook](notebooks/train_sentence_transformer_colab.ipynb) · [Statistical Viterbi+LM](modeling/models/statistical_lm.py) · [BiGRU+Attention](modeling/models/seq2seq_rnn.py) · [Word Transformer](modeling/models/seq2seq_transformer.py) · [Hybrid Decoder](modeling/models/hybrid_decoder.py) · [Stage 5 Repair](modeling/models/repair_stage.py) · [Word Neural Trainer](modeling/train_neural.py)
+- **Iterative Optimization & Historical Validation:** [Iterative Plan](docs/iterative_plan.md) · [Iterative Loop](iterative/) · [Data Validation Experiments](experiments/data_validation/)
+- **Deliverables:** [Submission CLI](predict_submission.py) · [Flask/CLI Demo](demo/app.py) · [Unit & Pipeline Tests](tests/)
