@@ -6,10 +6,10 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from clean_pairs import group, records
+from cleaning.legacy_v1 import group, records
 from cleaning.clean_v2 import ARABIC_RE, LATIN_RE
 
-PROJECT = Path(__file__).resolve().parents[1]
+PROJECT = Path(__file__).resolve().parents[2]
 RAW = PROJECT / "dataset.csv"
 OUT = PROJECT / "results/data_validation"
 SPLIT = PROJECT / "results/modeling/source_split.csv"

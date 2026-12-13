@@ -3,10 +3,10 @@ import csv
 from collections import Counter
 from contextlib import ExitStack
 
-from clean_pairs import records
-from cleaning.data_validation import OUT, PROJECT, RAW, digest, publish
-from cleaning.partitions import entries
-from cleaning.revised import normalize
+from cleaning.legacy_v1 import records
+from experiments.data_validation.data_validation import OUT, PROJECT, RAW, digest, publish
+from experiments.data_validation.partitions import entries
+from experiments.data_validation.revised import normalize
 
 
 def check():

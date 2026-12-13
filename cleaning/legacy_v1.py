@@ -18,7 +18,7 @@ from functools import lru_cache
 from pathlib import Path
 
 csv.field_size_limit(2**31 - 1)
-PROJECT = Path(__file__).resolve().parent
+PROJECT = Path(__file__).resolve().parents[1]
 ROOT = PROJECT / "results"
 SEED = 261127
 FIELDS = ["ID", "Franco", "Egyptian", "franco_start", "franco_end", "egyptian_start",

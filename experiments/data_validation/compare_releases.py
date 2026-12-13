@@ -4,9 +4,9 @@ import json
 from collections import Counter
 from itertools import groupby
 
-from clean_pairs import group
-from cleaning.data_validation import OUT, PROJECT, digest, publish
-from cleaning.partitions import entries
+from cleaning.legacy_v1 import group
+from experiments.data_validation.data_validation import OUT, PROJECT, digest, publish
+from experiments.data_validation.partitions import entries
 
 
 def compare(old, revised, source_ids):

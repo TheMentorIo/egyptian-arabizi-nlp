@@ -5,8 +5,8 @@ import random
 from collections import Counter
 from pathlib import Path
 
-from clean_pairs import group
-from cleaning.data_validation import PROJECT, OUT, RAW, EXPECTED, SPLIT, digest, frozen_groups, publish
+from cleaning.legacy_v1 import group
+from experiments.data_validation.data_validation import PROJECT, OUT, RAW, EXPECTED, SPLIT, digest, frozen_groups, publish
 
 V2 = PROJECT / "results/pairs_v2"
 

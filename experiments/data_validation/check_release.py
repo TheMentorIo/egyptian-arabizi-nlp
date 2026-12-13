@@ -2,9 +2,9 @@
 import csv
 import json
 from collections import Counter, defaultdict
-from clean_pairs import group
-from cleaning.data_validation import OUT,digest,publish
-from cleaning.release import PRIORITY
+from cleaning.legacy_v1 import group
+from experiments.data_validation.data_validation import OUT,digest,publish
+from experiments.data_validation.release import PRIORITY
 
 
 def main():

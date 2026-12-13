@@ -120,7 +120,7 @@ def load_predictor(model_name: str, stat_path: Path | None = None):
         if model_name == "hybrid_final" and stat_path is None and selection_path.exists():
             selection = json.loads(selection_path.read_text())
             if selection["recommended"] != "incumbent":
-                from cleaning.data_validation import digest
+                from experiments.data_validation.data_validation import digest
                 files = {}
                 for role, artifact in selection["checkpoints"].items():
                     path = PROJECT / artifact["path"]

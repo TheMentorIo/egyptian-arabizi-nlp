@@ -8,9 +8,9 @@ from contextlib import ExitStack
 from itertools import islice
 from pathlib import Path
 
-from clean_pairs import group, records
-from cleaning.data_validation import EXPECTED, OUT, PROJECT, RAW, digest, publish
-from cleaning.revised import normalize, recover
+from cleaning.legacy_v1 import group, records
+from experiments.data_validation.data_validation import EXPECTED, OUT, PROJECT, RAW, digest, publish
+from experiments.data_validation.revised import normalize, recover
 
 FIELDS = ["ID","Franco","Egyptian","tier","sim","source","franco_spans","egyptian_spans"]
 PRIORITY = ("review","evaluation","tune","train")
@@ -61,7 +61,7 @@ def build():
     root=OUT/"candidate"
     root.mkdir(exist_ok=True)
     manifest={"source":EXPECTED,"split":digest(split_path),"chunk":CHUNK,"code":{
-        p:digest(PROJECT/p) for p in ("clean_pairs.py","cleaning/release.py","cleaning/revised.py",
+        p:digest(PROJECT/p) for p in ("cleaning/legacy_v1.py","experiments/data_validation/release.py","experiments/data_validation/revised.py",
                                      "cleaning/clean_v2.py","cleaning/phonetics.py")}}
     require_manifest(root,manifest)
     chunks=root/"shards"
