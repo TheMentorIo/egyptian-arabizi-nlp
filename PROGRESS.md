@@ -209,3 +209,27 @@ Executed with frozen splits (`train.tsv`: `8,884,109` rows, `dev_tune_1k.tsv`: `
 ```sh
 cp results/iterative/snapshots/baseline_hybrid_final/hybrid_config.json results/models/hybrid_config.json
 ```
+
+---
+
+## Phase 10 — Full-Sentence Seq2Seq Transformer & Final Submission Validation (`NLP-Project-F26.pdf`)
+
+Trained on Colab GPU (`T4`) on `2,500,000` raw-orthography sentences (`sim >= 0.85`, SentencePiece `8,192` with atomic protected-span symbols, 6+6 Pre-LN `d_model=512, nhead=8, d_ff=2048`) strictly from `train.tsv` with zero external data. Added exact incremental KV-cache + int8 CPU FFN quantization (`beam_size=4`, `7.29 rows/s` on CPU across 10k rows; compact inference checkpoint `results/models/sentence_transformer_infer.pt`, `184.4 MB`).
+
+### Final Head-to-Head Comparison (`sentence_transformer` vs Promoted `hybrid_final`)
+
+| Split | Metric | Promoted `hybrid_final` | **`sentence_transformer` (`int8 beam=4`)** | Delta |
+|---|---|---:|---:|---:|
+| **`dev_eval_10k`** (`10,000`) | **CER / WER** | `6.23%` / `18.19%` | **`3.78%`** / **`10.84%`** | **`-2.46%` / `-7.35%`** |
+| `dev_eval_10k` (`10,000`) | **Exact Match** | `14.92%` | **`30.85%`** | **`+15.93%` (`2.07×`)** |
+| `lit_92` (`6,001`) | CER / WER / EM | `4.04%` / `13.51%` / `22.23%` | **`2.45%` / `8.18%` / `39.08%`** | **`-1.59%` / `-5.33%` / `+16.85%`** |
+| `dev_10k_no_latin` (`9,385`) | CER / WER / EM | `5.63%` / `17.39%` / `15.82%` | **`3.53%` / `10.50%` / `31.84%`** | **`-2.11%` / `-6.89%` / `+16.02%`** |
+| `dev_eval_10k` Scorer | Linguistic char errors | `60,406` | **`36,600`** | **`-23,806` (`-39.4%`)** |
+| `dev_eval_10k` Scorer | Protected char errors / Missing spans | `11` / `0` | **`6`** / `39` | `-5` / `+39` |
+| `dev_tune_1k` (`1,000`) | CER / WER / EM / Ling errs | `5.67%` / `16.43%` / `14.90%` / `5,549` | **`3.68%` / `11.00%` / `29.30%` / `3,600`** | **`-1.99%` / `-5.43%` / `+14.40%` / `-1,949`** |
+| `gold_test_500` (`500`) | Raw WordAcc / CER / EM | `95.09%` / `1.21%` / `69.00%` | **`95.18%`** / `1.25%` / **`69.00%`** | `+0.09%` / `+0.04%` / `0` |
+| `ver_195` (`195`) | CER / WER / EM | `2.90%` / `—` / `75.38%` | **`2.80%`** / `7.62%` / **`76.41%`** | `-0.10%` / `—` / `+1.03%` |
+
+- **Paired bootstrap significance on `dev_eval_10k` (`n_boot=2,000`, `seed=261128`):** observed linguistic CER delta `-2.478%`, **95% CI `[-2.569%, -2.381%]`**, **`P(better) = 1.000`** ([final_submission_validation.json](results/experiments/final_submission_validation.json)).
+- **Known tradeoff:** `sentence_transformer` halved `protected_char_errors` (`11 -> 6`, `false_protection_count = 0`), while omitting `39` of `2,744` sentinel placeholders (`expected_copy_failures = 198` vs `138` on `hybrid_final`). Promoted `sentence_transformer` as default in [predict_submission.py](predict_submission.py) and [demo/app.py](demo/app.py) based on massive CER/WER/EM gains (`NLP-Project-F26.pdf` primary ranking metric is CER), with `hybrid_final` kept selectable as fallback.
+- **Deliverable verification:** Verified 10-row multi-line submission dry-run (`predict_submission.py --model sentence_transformer`), CLI + Flask API (`demo/app.py`), all 4 PDF examples (`3/4` exact + `انت عامل ايه؟`), and **60/60 unit tests** passing (`Ran 60 tests in 7.277s, OK`).

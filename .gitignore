@@ -39,3 +39,6 @@ results/iterative/snapshots/
 
 # Editor settings
 .vscode/
+
+# Large per-passage evaluation predictions
+results/experiments/*_preds.jsonl

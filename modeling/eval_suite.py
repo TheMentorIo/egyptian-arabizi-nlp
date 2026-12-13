@@ -137,19 +137,28 @@ def load_predictor(model_name: str, stat_path: Path | None = None):
         return obj
 
     if model_name == "sentence_transformer":
+        import torch
         from modeling.models.sentence_transformer import SentenceTransformerTransliterator
 
-        ckpt_path = PROJECT / "results/models/sentence_transformer_best.pt"
-        if not ckpt_path.exists():
-            alt_ckpt = PROJECT / "results/models/sentence_transformer/sentence_transformer_best.pt"
-            if alt_ckpt.exists():
-                ckpt_path = alt_ckpt
+        ckpt_path = PROJECT / "results/models/sentence_transformer_infer.pt"
+        for cand in (
+            PROJECT / "results/models/sentence_transformer_infer.pt",
+            PROJECT / "results/models/sentence_transformer_best.pt",
+            PROJECT / "results/models/sentence_transformer/sentence_transformer_best.pt",
+        ):
+            if cand.exists():
+                ckpt_path = cand
+                break
         spm_path = PROJECT / "results/models/spm_franco_ar.model"
         if not spm_path.exists():
             alt_spm = PROJECT / "results/models/sentence_transformer/spm_franco_ar.model"
             if alt_spm.exists():
                 spm_path = alt_spm
-        return SentenceTransformerTransliterator.load(ckpt_path=ckpt_path, spm_path=spm_path)
+        return SentenceTransformerTransliterator.load(
+            ckpt_path=ckpt_path,
+            spm_path=spm_path,
+            quantize_cpu=(not torch.cuda.is_available()),
+        )
 
     raise ValueError(f"Unknown model name: {model_name}")
 

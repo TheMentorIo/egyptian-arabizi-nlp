@@ -81,6 +81,11 @@ class SinusoidalPositionalEncoding(nn.Module):
             self.pe = table
         return x + table[:, :seq_len].to(dtype=x.dtype, device=x.device)
 
+    def step(self, x: torch.Tensor, pos_idx: int) -> torch.Tensor:
+        if pos_idx >= self.pe.size(1):
+            self.pe = self._build_table(self.d_model, max(pos_idx + 1, self.pe.size(1) * 2), x.device)
+        return x + self.pe[:, pos_idx : pos_idx + 1].to(dtype=x.dtype, device=x.device)
+
 
 class SentenceSeq2SeqTransformer(nn.Module):
     """Pre-LN Transformer Encoder-Decoder with weight-tied SentencePiece embeddings."""
@@ -206,6 +211,82 @@ class SentenceSeq2SeqTransformer(nn.Module):
             "pad_id": self.pad_id,
         }
 
+    def _precompute_cross_kv(
+        self, memory: torch.Tensor
+    ) -> list[tuple[torch.Tensor, torch.Tensor]]:
+        bsz, src_len, d_model = memory.shape
+        head_dim = d_model // self.nhead
+        out: list[tuple[torch.Tensor, torch.Tensor]] = []
+        for layer in self.decoder.layers:
+            w = layer.multihead_attn.in_proj_weight
+            b = layer.multihead_attn.in_proj_bias
+            kv = F.linear(memory, w[d_model:], b[d_model:] if b is not None else None)
+            k, v = kv.chunk(2, dim=-1)
+            k = k.view(bsz, src_len, self.nhead, head_dim).transpose(1, 2).contiguous()
+            v = v.view(bsz, src_len, self.nhead, head_dim).transpose(1, 2).contiguous()
+            out.append((k, v))
+        return out
+
+    @staticmethod
+    def _build_cross_attn_mask(src_pad_mask: torch.Tensor, dtype: torch.dtype) -> torch.Tensor | None:
+        if not bool(src_pad_mask.any().item()):
+            return None
+        mask = torch.zeros(src_pad_mask.size(0), 1, 1, src_pad_mask.size(1), device=src_pad_mask.device, dtype=dtype)
+        return mask.masked_fill(src_pad_mask[:, None, None, :], float("-inf"))
+
+    def _decode_step_cached(
+        self,
+        tok_ids: torch.Tensor,
+        pos_idx: int,
+        cross_kv: list[tuple[torch.Tensor, torch.Tensor]],
+        cross_attn_mask: torch.Tensor | None,
+        past_self_kv: list[tuple[torch.Tensor, torch.Tensor]] | None,
+    ) -> tuple[torch.Tensor, list[tuple[torch.Tensor, torch.Tensor]]]:
+        bsz = tok_ids.size(0)
+        d_model = self.d_model
+        head_dim = d_model // self.nhead
+
+        x = self.pos.step(self.embed(tok_ids.unsqueeze(1)) * self.scale, pos_idx)
+        new_self_kv: list[tuple[torch.Tensor, torch.Tensor]] = []
+
+        for layer_idx, layer in enumerate(self.decoder.layers):
+            # 1. Self-attention (norm_first=True)
+            x1 = layer.norm1(x)
+            qkv = F.linear(x1, layer.self_attn.in_proj_weight, layer.self_attn.in_proj_bias)
+            q, k_new, v_new = qkv.chunk(3, dim=-1)
+            q = q.view(bsz, 1, self.nhead, head_dim).transpose(1, 2)
+            k_new = k_new.view(bsz, 1, self.nhead, head_dim).transpose(1, 2)
+            v_new = v_new.view(bsz, 1, self.nhead, head_dim).transpose(1, 2)
+            if past_self_kv is not None:
+                pk, pv = past_self_kv[layer_idx]
+                k_all = torch.cat([pk, k_new], dim=2)
+                v_all = torch.cat([pv, v_new], dim=2)
+            else:
+                k_all, v_all = k_new, v_new
+            new_self_kv.append((k_all, v_all))
+            sa = F.scaled_dot_product_attention(q, k_all, v_all, attn_mask=None, dropout_p=0.0, is_causal=False)
+            sa = sa.transpose(1, 2).contiguous().view(bsz, 1, d_model)
+            x = x + layer.self_attn.out_proj(sa)
+
+            # 2. Cross-attention (norm_first=True)
+            x2 = layer.norm2(x)
+            w_mha = layer.multihead_attn.in_proj_weight
+            b_mha = layer.multihead_attn.in_proj_bias
+            qc = F.linear(x2, w_mha[:d_model], b_mha[:d_model] if b_mha is not None else None)
+            qc = qc.view(bsz, 1, self.nhead, head_dim).transpose(1, 2)
+            ck, cv = cross_kv[layer_idx]
+            ca = F.scaled_dot_product_attention(qc, ck, cv, attn_mask=cross_attn_mask, dropout_p=0.0, is_causal=False)
+            ca = ca.transpose(1, 2).contiguous().view(bsz, 1, d_model)
+            x = x + layer.multihead_attn.out_proj(ca)
+
+            # 3. Feed-forward network
+            x = x + layer.linear2(layer.activation(layer.linear1(layer.norm3(x))))
+
+        if self.decoder.norm is not None:
+            x = self.decoder.norm(x)
+        logits = self.lm_head(x[:, 0, :])
+        return logits, new_self_kv
+
     @torch.inference_mode()
     def decode_greedy(
         self,
@@ -218,18 +299,18 @@ class SentenceSeq2SeqTransformer(nn.Module):
         device = src_ids.device
         src_pad_mask = src_ids.eq(self.pad_id)
         memory = self.encode(src_ids, src_key_padding_mask=src_pad_mask)
+        cross_kv = self._precompute_cross_kv(memory)
+        cross_mask = self._build_cross_attn_mask(src_pad_mask, memory.dtype)
 
-        tgt = torch.full((batch_size, 1), bos_id, dtype=torch.long, device=device)
+        cur_tok = torch.full((batch_size,), bos_id, dtype=torch.long, device=device)
+        past_self_kv: list[tuple[torch.Tensor, torch.Tensor]] | None = None
         finished = torch.zeros(batch_size, dtype=torch.bool, device=device)
         seqs: list[list[int]] = [[] for _ in range(batch_size)]
 
         for step_t in range(max_new_tokens):
-            tgt_emb = self.pos(self.embed(tgt) * self.scale)
-            causal = self._causal_mask(tgt.size(1), device)
-            dec_out = self.decoder(
-                tgt_emb, memory, tgt_mask=causal, memory_key_padding_mask=src_pad_mask
+            logits, past_self_kv = self._decode_step_cached(
+                cur_tok, step_t, cross_kv, cross_mask, past_self_kv
             )
-            logits = self.lm_head(dec_out[:, -1, :])
             logits[:, self.pad_id] = -1e9
             next_tok = logits.argmax(dim=-1)
             tok_list = next_tok.tolist()
@@ -249,7 +330,7 @@ class SentenceSeq2SeqTransformer(nn.Module):
                         seqs[idx].append(tok)
             if finished.all():
                 break
-            tgt = torch.cat([tgt, next_tok.unsqueeze(1)], dim=1)
+            cur_tok = next_tok
         return seqs
 
     @torch.inference_mode()
@@ -269,66 +350,86 @@ class SentenceSeq2SeqTransformer(nn.Module):
         device = src_ids.device
         src_pad_mask = src_ids.eq(self.pad_id)
         memory = self.encode(src_ids, src_key_padding_mask=src_pad_mask)
+        base_cross_kv = self._precompute_cross_kv(memory)
+        base_cross_mask = self._build_cross_attn_mask(src_pad_mask, memory.dtype)
 
-        results: list[list[int]] = []
-        for b in range(batch_size):
-            mem_b = memory[b : b + 1].expand(beam_size, -1, -1)
-            mask_b = src_pad_mask[b : b + 1].expand(beam_size, -1)
+        # Each beam entry: (tokens_incl_bos, log_prob_sum, done, kv_slot_in_prev_flat)
+        sent_beams: list[list[tuple[list[int], float, bool, int]]] = [
+            [([bos_id], 0.0, False, 0)] for _ in range(batch_size)
+        ]
+        past_self_kv: list[tuple[torch.Tensor, torch.Tensor]] | None = None
 
-            beams: list[tuple[list[int], float, bool]] = [([bos_id], 0.0, False)]
-            for step_t in range(max_new_tokens):
-                active_indices = [i for i, (_, _, done) in enumerate(beams) if not done]
-                if not active_indices:
-                    break
+        for step_t in range(max_new_tokens):
+            active_rows: list[tuple[int, int, int, list[int], float]] = []
+            flat_kv_indices: list[int] = []
+            flat_sent_indices: list[int] = []
+            cur_tok_list: list[int] = []
 
-                cur_seqs = [beams[i][0] for i in active_indices]
-                seq_len = len(cur_seqs[0])
-                tgt = torch.tensor(cur_seqs, dtype=torch.long, device=device)
-                n_act = tgt.size(0)
-                tgt_emb = self.pos(self.embed(tgt) * self.scale)
-                causal = self._causal_mask(seq_len, device)
-                dec_out = self.decoder(
-                    tgt_emb,
-                    mem_b[:n_act],
-                    tgt_mask=causal,
-                    memory_key_padding_mask=mask_b[:n_act],
-                )
-                step_lp = F.log_softmax(self.lm_head(dec_out[:, -1, :]), dim=-1)
-                step_lp[:, self.pad_id] = -1e9
-                if step_t == 0:
-                    step_lp[:, eos_id] = -1e9  # prevent empty output at step 0 if better token exists
+            for b in range(batch_size):
+                for beam_pos, (seq, score, done, kv_slot) in enumerate(sent_beams[b]):
+                    if not done:
+                        active_rows.append((b, beam_pos, len(cur_tok_list), seq, score))
+                        flat_kv_indices.append(kv_slot)
+                        flat_sent_indices.append(b)
+                        cur_tok_list.append(seq[-1])
 
-                topk_lp, topk_ids = torch.topk(step_lp, k=min(beam_size * 2, step_lp.size(-1)), dim=-1)
+            if not active_rows:
+                break
 
-                candidates: list[tuple[list[int], float, bool]] = [
-                    b_item for b_item in beams if b_item[2]
+            idx_sent_t = torch.tensor(flat_sent_indices, dtype=torch.long, device=device)
+            step_cross_kv = [(ck.index_select(0, idx_sent_t), cv.index_select(0, idx_sent_t)) for ck, cv in base_cross_kv]
+            step_cross_mask = base_cross_mask.index_select(0, idx_sent_t) if base_cross_mask is not None else None
+            if past_self_kv is not None:
+                idx_kv_t = torch.tensor(flat_kv_indices, dtype=torch.long, device=device)
+                step_past_kv = [
+                    (pk.index_select(0, idx_kv_t), pv.index_select(0, idx_kv_t))
+                    for pk, pv in past_self_kv
                 ]
-                for row_idx, b_idx in enumerate(active_indices):
-                    prefix, score, _ = beams[b_idx]
-                    for rank in range(topk_ids.size(1)):
-                        tok = int(topk_ids[row_idx, rank].item())
-                        lp = float(topk_lp[row_idx, rank].item())
+            else:
+                step_past_kv = None
+
+            cur_tok_t = torch.tensor(cur_tok_list, dtype=torch.long, device=device)
+            logits, new_self_kv = self._decode_step_cached(
+                cur_tok_t, step_t, step_cross_kv, step_cross_mask, step_past_kv
+            )
+            step_lp = F.log_softmax(logits, dim=-1)
+            step_lp[:, self.pad_id] = -1e9
+            if step_t == 0:
+                step_lp[:, eos_id] = -1e9
+
+            topk_lp, topk_ids = torch.topk(step_lp, k=min(beam_size * 2, step_lp.size(-1)), dim=-1)
+            topk_lp_cpu = topk_lp.tolist()
+            topk_ids_cpu = topk_ids.tolist()
+
+            rows_by_sent: dict[int, list[tuple[int, list[int], float]]] = {}
+            for b, _, out_row, seq, score in active_rows:
+                rows_by_sent.setdefault(b, []).append((out_row, seq, score))
+
+            for b, b_rows in rows_by_sent.items():
+                candidates: list[tuple[list[int], float, bool, int]] = [
+                    item for item in sent_beams[b] if item[2]
+                ]
+                for out_row, prefix, score in b_rows:
+                    for tok, lp in zip(topk_ids_cpu[out_row], topk_lp_cpu[out_row]):
                         if tok == eos_id:
-                            candidates.append((prefix, score + lp, True))
+                            candidates.append((prefix, score + lp, True, out_row))
                         else:
                             cand_body = prefix[1:] + [tok]
                             if self._has_repeat_loop(cand_body):
                                 continue
-                            candidates.append((prefix + [tok], score + lp, False))
+                            candidates.append((prefix + [tok], score + lp, False, out_row))
+                if candidates:
+                    candidates.sort(
+                        key=lambda item: item[1] / (((5.0 + max(1, len(item[0]) - 1)) / 6.0) ** length_penalty),
+                        reverse=True,
+                    )
+                    sent_beams[b] = candidates[:beam_size]
+                else:
+                    sent_beams[b] = [(seq, sc, True, slot) for seq, sc, _, slot in sent_beams[b]]
 
-                if not candidates:
-                    break
-                candidates.sort(
-                    key=lambda item: item[1] / (((5.0 + max(1, len(item[0]) - 1)) / 6.0) ** length_penalty),
-                    reverse=True,
-                )
-                beams = candidates[:beam_size]
-                if all(item[2] for item in beams):
-                    break
+            past_self_kv = new_self_kv
 
-            best_seq = beams[0][0][1:] if beams else []
-            results.append(best_seq)
-        return results
+        return [beams[0][0][1:] if beams else [] for beams in sent_beams]
 
 
 class SentenceTransformerTransliterator:
@@ -381,6 +482,7 @@ class SentenceTransformerTransliterator:
         model.load_state_dict(ckpt["model_state"])
         model.eval()
         if quantize_cpu and dev.type == "cpu":
+            torch.backends.mha.set_fastpath_enabled(False)
             model = torch.ao.quantization.quantize_dynamic(model, {nn.Linear}, dtype=torch.qint8)
         else:
             model = model.to(dev)

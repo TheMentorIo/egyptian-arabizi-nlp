@@ -2,6 +2,21 @@
 
 Transliterates Egyptian Arabizi (Franco-Arabic) such as `n2l w t7weel el ta2a`, `enta 3amel eh?`, and English loanwords (`org`, `book`) phonetically into Egyptian Arabic script (`نقل وتحويل الطاقة`, `أنت عامل إيه؟`, `أورج`, `بوك`). Built strictly from the supplied `dataset.csv` with **zero external datasets or pretrained weights**.
 
+## Promoted Final Submission Model: `sentence_transformer` (Phase 10)
+
+A **6+6 Pre-LN Full-Sentence Seq2Seq Transformer** (`vocab=8,192` SentencePiece with atomic protected-span tokens, trained on `2,500,000` raw-orthography sentences from `train.tsv` with zero external data, served on CPU with exact incremental KV-cache + int8 FFN quantization at `beam_size=4`) is now the default model in [predict_submission.py](predict_submission.py) and [demo/app.py](demo/app.py):
+
+- **Sealed `dev_eval_10k` (`10,000` passages) vs Phase 9 `hybrid_final`:**
+  - **CER:** **`3.78%`** vs `6.23%` (**-39.4% relative**, `-2.46%` abs; **paired bootstrap 95% CI `[-2.569%, -2.381%]`**, `P(better) = 1.000`)
+  - **WER:** **`10.84%`** vs `18.19%` (**-40.4% relative**)
+  - **Exact Match:** **`30.85%`** vs `14.92%` (**2.07× higher**)
+  - `lit_92` (`6,001` rows): **`2.45%` CER / `8.18%` WER / `39.08%` EM** · `dev_eval_10k_no_latin` (`9,385` rows): **`3.53%` CER / `10.50%` WER / `31.84%` EM**
+  - **Protected spans:** `protected_char_errors` halved (`11 → 6`, `false_protection_count = 0`); Seq2Seq dropped `39 / 2,744` placeholders (`expected_copy_failures = 198` vs `138` on `hybrid_final`). Use `--model hybrid_final` if deterministic `0`-missing span guarantees are required.
+- **`dev_tune_1k` (`1,000` rows):** **`3.68%` CER** (`3,600` ling errors vs `5,549`), **`11.00%` WER**, **`29.30%` Exact Match**.
+- **`gold_test_500` (`500` rows):** **`1.25%` CER**, **`95.18%` Raw WordAcc** (`95.87%` Ortho WordAcc, `98.75%` CharAcc), **`69.00%` Exact Match**.
+- **`ver_195` (`195` rows):** **`2.80%` CER** (`1.56%` `no_lat`), **`7.62%` WER**, **`76.41%` Exact Match**.
+- **Official `NLP-Project-F26.pdf` Examples (`3/4` exact):** `ana 3ayz aroo7 el gam3a` → `أنا عايز أروح الجامعة`, `ana mesh fahm el mawdoo3` → `أنا مش فاهم الموضوع`, `momken tesa3edny?` → `ممكن تساعدني؟`, `enta 3amel eh?` → `انت عامل ايه؟`. ([Full validation JSON](results/experiments/final_submission_validation.json) · [Dev/Gold JSON](results/experiments/sentence_transformer_val.json))
+
 ## Current dataset-only validation & Iterative Optimization (Phase 9)
 
 ### Promoted `hybrid_final` (Protected-Span Decoding + Pairwise Contextual Reranker)
@@ -52,8 +67,10 @@ Evaluated on **10,000 unbiased held-out sentences** (`results/pairs_v2/dev_eval_
 | F4 + Model 2: `rnn_context` (v3, ±8 ctx) | 10.27% | 35.12% | 3.71% | 8.09% | 81.70% / 95.75% | **0** | 5.29% / 3.84% | 46.67% |
 | F4 + Model 3: `transformer_context` (v3, 3+3 Pre-LN) | 10.56% | 35.30% | 3.69% | 8.38% | 81.52% / 95.57% | **0** | 5.70% / 4.31% | 44.62% |
 | Model 1: `stat_viterbi_lm` (1.76M lex + 3-gram LM) | 6.67% | 19.19% | 13.15% | 4.54% | 94.01% / 98.49% | **0** | 3.06% / 1.53% | 71.79% |
-| Model 4 (`hybrid_no_repair`): Hybrid Stat + RNN + Trans | 6.50% | 18.69% | 13.72% | 4.39% | 94.54% / 98.66% | **0** | 2.91% / 1.40% | 74.36% |
-| **Model 4+5 (`hybrid_final` — Selected)** | **6.42%** | **18.30%** | **14.46%** | **4.30%** | **95.09% / 98.79%** | **0** | 2.90% / **1.37%** | **75.38%** |
+| `hybrid_no_repair` (Model 4) | 6.50% | 18.69% | 13.72% | 4.39% | 94.54% / 98.66% | **0** | 2.91% / 1.40% | 74.36% |
+| `hybrid_final` (v4 baseline) | 6.42% | 18.30% | 14.46% | 4.30% | 95.09% / **98.79%** | **0** | 2.90% / **1.37%** | 75.38% |
+| `hybrid_final` (Phase 9 promoted) | 6.23% | 18.19% | 14.92% | 4.04% | — | **0** | — | — |
+| **`sentence_transformer` (Phase 10, Default)** | **3.78%** | **10.84%** | **30.85%** | **2.45%** | **95.18%** / 98.75% | 222 | **2.80%** / 1.56% | **76.41%** |
 
 - On `gold_test_500.tsv`, `hybrid_final` exceeds both accuracy gates: **95.09% Raw WordAcc** (**96.11% Ortho WordAcc**, **69.00% Exact Match**) and **98.79% CharAcc** (`CER = 1.21%`).
 - On `dev_eval_10k_no_latin` (9,385 pure-Arabic-reference sentences), `hybrid_final` scores **5.65% CER**, **17.45% WER**, and **15.41% Exact Match**.
@@ -79,7 +96,7 @@ python3 -m venv .venv
 
 ### 3. Generate Hidden Test-Set Submission
 ```sh
-.venv/bin/python predict_submission.py --input test.csv --output submission.csv --model hybrid_final --resume
+.venv/bin/python predict_submission.py --input test.csv --output submission.csv --model sentence_transformer --resume
 ```
 Supports multi-line paragraphs, atomic shard checkpointing (`--resume`), and automatic ID/row verification.
 

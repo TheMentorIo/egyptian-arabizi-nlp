@@ -1,0 +1,616 @@
+{
+  "int8_beam4": {
+    "pdf_examples": [
+      {
+        "Franco": "ana 3ayz aroo7 el gam3a",
+        "Expected": "أنا عايز أروح الجامعة",
+        "Prediction": "أنا عايز أروح الجامعة",
+        "exact": true
+      },
+      {
+        "Franco": "enta 3amel eh?",
+        "Expected": "أنت عامل إيه؟",
+        "Prediction": "انت عامل ايه؟",
+        "exact": false
+      },
+      {
+        "Franco": "ana mesh fahm el mawdoo3",
+        "Expected": "أنا مش فاهم الموضوع",
+        "Prediction": "أنا مش فاهم الموضوع",
+        "exact": true
+      },
+      {
+        "Franco": "momken tesa3edny?",
+        "Expected": "ممكن تساعدني؟",
+        "Prediction": "ممكن تساعدني؟",
+        "exact": true
+      }
+    ],
+    "tune_1k_metrics": {
+      "all": {
+        "pairs": 1000,
+        "CER": 0.036778,
+        "WER": 0.109957,
+        "exact_match": 0.293
+      },
+      "1-5": {
+        "pairs": 78,
+        "CER": 0.053081,
+        "WER": 0.160279,
+        "exact_match": 0.602564
+      },
+      "6-15": {
+        "pairs": 330,
+        "CER": 0.041514,
+        "WER": 0.12782,
+        "exact_match": 0.409091
+      },
+      "16+": {
+        "pairs": 592,
+        "CER": 0.035321,
+        "WER": 0.104685,
+        "exact_match": 0.1875
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.034929,
+        "orthography_norm_CER": 0.034316,
+        "latin_leftover_words": 10,
+        "latin_leftover_rate": 0.000591,
+        "digit_mismatch_sentences": 3
+      },
+      "sample_errors": [
+        {
+          "ID": "330598",
+          "Franco": "Ana ketbt elkellemeteen dol 3ashan asharekkom afkary, w ya reet kolna nb2a wa3yeen le mshakl ba3d w n7awl nsa3ed ba3d. W matensosh, en elthaqafa welgaraaya mesh bs llkalam felqanun, laken 3ashan n7es w n7es bma3anata ba3d w nla2y 7olool.",
+          "Reference": "أنا كتبت الكلمتين دول عشان أشارككم أفكاري، ويا ريت كلنا نبقى واعيين لمشاكل بعض ونحاول نساعد بعض. ومتنسوش، إن الثقافة والقراية مش بس للكلام في القانون، لكن عشان نفهم ونحس بمعاناة بعض ونلاقي حلول.",
+          "Prediction": "أنا كتبت الكلمتين دول عشان أشارككم أفكاري، ويا ريت كلنا نبقى واعيين لمشاكل بعض ونحاول نساعد بعض. ومتنسوش، إن الثقافة والقراية مش بس للكلام في القانون، لكن عشان نحس ونحس بمعاناة بعض ونلاقي حلول.",
+          "char_errors": 3
+        },
+        {
+          "ID": "98905",
+          "Franco": "7asab elmoshrefeen else7yeen, ay nuskha men eltate3im beta5od le7ad 3 shohor 3ashan teb2a motawafra fe awel kam mar7ala men el2ekhtabarat 3ala elbashar. Elmareed elly et2asar fe amerka shoof enno beyta7assen ba3d ma et2aleh 3ala Remdesivir.",
+          "Reference": "حسب المسؤولين الصحيين، أي نسخة من التطعيم بتاخد لحد 3 شهور عشان تبقى متوفرة في أول كام مرحلة من الاختبارات على البشر. المريض اللي اتأثر في أمريكا شُوف إنه بيتحسن بعد ما اتقاله على ريميديسيفير.",
+          "Prediction": "حسب المشرفين الصحيين، أي نسخة من التطعيم بتاخد لحد 3 شهور عشان تبقى متوفرة في أول كام مرحلة من الاختبارات على البشر. المريض اللي اتأثر في أمريكا شوف إنه بيتحسن بعد ما اتقال عليه على ريمديسيفير.",
+          "char_errors": 10
+        },
+        {
+          "ID": "210102",
+          "Franco": "fe el astudio beta3o fe 623 shar3 kalifornia, kan byddi doros rasm llshabab el 6amoo7 ally 3ayez yeb2a fanan, w mn benhom kan toby rozenthal.",
+          "Reference": "في الأستوديو بتاعه في ٦٢٣ شارع كاليفورنيا، كان بيدّي دروس رسم للشباب الطموح اللي عايز يبقى فنان، ومن بينهم كان توبي روزينثال.",
+          "Prediction": "في الاستوديو بتاعه في 623 شارع كاليفورنيا، كان بيدي دروس رسم للشباب الطموح اللي عايز يبقى فنان، ومن بينهم كان توبي روزينثال.",
+          "char_errors": 5
+        },
+        {
+          "ID": "178478",
+          "Franco": "Dayman fe 7aga n2dar na3melha, 7atta law bas mosa3da fe nashr el 7amlat de 3ala wasayel el tawasol el egtema3y beta3na...",
+          "Reference": "دايماً في حاجة نقدر نعملها، حتى لو بس مساعدة في نشر الحملات دي على وسائل التواصل الاجتماعي بتاعتنا...",
+          "Prediction": "دايماً في حاجة نقدر نعملها، حتى لو بس مساعدة في نشر الحملات دي على وسائل التواصل الاجتماعي بتاعنا...",
+          "char_errors": 1
+        },
+        {
+          "ID": "395655",
+          "Franco": "| Motawaset el-ra2teb (2018)* | 85,350 dollar | 57,750 dollar | 88,880 dollar |",
+          "Reference": "| متوسط الراتب (2018)* | 85,350 دولار | 57,750 دولار | 88,880 دولار |",
+          "Prediction": "|متوسط الراتب (2018)* | 85,350 دولار | 57,750 دولار | 88,880 دولار |",
+          "char_errors": 1
+        },
+        {
+          "ID": "55377",
+          "Franco": "Kol shakhsya leha 2esra mo2thera we 3'areeba, zy mslan Estifan Rosty, hel kan bgd harab men Masr 3shan elsyasa wla fe sabab tany?",
+          "Reference": "كل شخصية ليها قصة مثيرة وغريبة، زي مثلاً استيفان روستي، هل كان بجد هرب من مصر عشان السياسة ولا في سبب تاني؟",
+          "Prediction": "كل شخصية ليها قصة مؤثرة وعجيبة، زي مثلاً استيفان روستي، هل كان بجد هرب من مصر عشان السياسة ولا في سبب تاني؟",
+          "char_errors": 4
+        },
+        {
+          "ID": "116947",
+          "Franco": "law mesh 3amel 3andena, 3aref momken towafeer mayet?",
+          "Reference": "لو مش عميل عندنا، اعرف ممكن توفر قد إيه!",
+          "Prediction": "لو مش عامل عندنا، عارف ممكن توفر مياه؟",
+          "char_errors": 10
+        },
+        {
+          "ID": "158733",
+          "Franco": "el 7ob mnm yekdeb, laken el khof mfeehosh kedb; how 3atfa bdayya mesh httghyr bsohola, w mesh httslem l el tam3 wala htt2a5ar bel ttwlrat.",
+          "Reference": "الحب ممكن يكدب، لكن الخوف مفيهوش كدب؛ هو عاطفة بدائية مش هتتغير بسهولة، ومش هتستسلم للطمع ولا هتتأثر بالتطورات.",
+          "Prediction": "الحب ممكن يكدب، لكن الخوف مفيهوش كدب؛ هو عاطفة بدائية مش هتتغير بسهولة، ومش هتتسلم للطمع ولا هتتأثر بالتطورات.",
+          "char_errors": 1
+        },
+        {
+          "ID": "496556",
+          "Franco": "1. Montagat eltagleef elplastik elsad -",
+          "Reference": "1. منتجات التغليف البلاستيكي الصلب -",
+          "Prediction": "1. منتجات التغليف البلاستيك السد -",
+          "char_errors": 4
+        },
+        {
+          "ID": "196991",
+          "Franco": "Sabethes Gemnothoraks. © Elprofesor Woody Foster",
+          "Reference": "سابيثيس جيمنوثوراكس.© البروفيسور وودي فوستر",
+          "Prediction": "سابيثيس جيمنوثوراكس. © البروفيسور وودي فوستر",
+          "char_errors": 1
+        }
+      ]
+    },
+    "tune_1k_scorer": {
+      "passages": 1000,
+      "linguistic_char_errors": 3600,
+      "linguistic_ref_chars": 97000,
+      "linguistic_cer": 0.03711340206185567,
+      "linguistic_sub": 1797,
+      "linguistic_del": 1121,
+      "linguistic_ins": 682,
+      "protected_char_errors": 0,
+      "full_char_errors": 3600,
+      "full_ref_chars": 97885,
+      "full_cer": 0.03677785156050467,
+      "wer_edits": 1874,
+      "wer_ref_words": 17057,
+      "wer": 0.10986691680834848,
+      "expected_spans": 277,
+      "expected_copy_failures": 16,
+      "passages_with_copy_failure": 10,
+      "missing_spans": 3,
+      "duplicated_spans": 13,
+      "extra_spans": 0,
+      "false_protection_count": 0,
+      "detection_precision": 1.0,
+      "detection_recall": 1.0
+    },
+    "gold_test_500": {
+      "all": {
+        "pairs": 500,
+        "CER": 0.012492,
+        "WER": 0.048168,
+        "exact_match": 0.69
+      },
+      "1-5": {
+        "pairs": 159,
+        "CER": 0.016609,
+        "WER": 0.066778,
+        "exact_match": 0.779874
+      },
+      "6-15": {
+        "pairs": 261,
+        "CER": 0.012338,
+        "WER": 0.04792,
+        "exact_match": 0.67433
+      },
+      "16+": {
+        "pairs": 80,
+        "CER": 0.011112,
+        "WER": 0.04123,
+        "exact_match": 0.5625
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.011419,
+        "orthography_norm_CER": 0.01099,
+        "latin_leftover_words": 0,
+        "latin_leftover_rate": 0.0,
+        "digit_mismatch_sentences": 0
+      },
+      "sample_errors": [
+        {
+          "ID": "284032",
+          "Franco": "- kamyarat moqawma llma2",
+          "Reference": "- كاميرات مقاومة للماء",
+          "Prediction": "- كميات مقاومة للماء",
+          "char_errors": 2
+        },
+        {
+          "ID": "284032",
+          "Franco": "- jawrab elz3anf",
+          "Reference": "- جوارب الزعانف",
+          "Prediction": "- جرب الزعانف",
+          "char_errors": 2
+        },
+        {
+          "ID": "463967",
+          "Franco": "el-ejaba: (g) hay2at banchiat raj",
+          "Reference": "الإجابة: (ج) هيئات بانشيات راج",
+          "Prediction": "الإجابة: (ج) هيئة بنشيات راج",
+          "char_errors": 3
+        },
+        {
+          "ID": "389152",
+          "Franco": "Howa kaman maw6en nahr el-asfar.",
+          "Reference": "هو كمان موطن نهر الاصفر.",
+          "Prediction": "هو كمان موطن نهر الأصفر.",
+          "char_errors": 1
+        },
+        {
+          "ID": "127248",
+          "Franco": "- bass elmadrasa elsa7ry",
+          "Reference": "- باص المدرسة السحري",
+          "Prediction": "- بس المدرسة السحري",
+          "char_errors": 2
+        },
+        {
+          "ID": "406412",
+          "Franco": "Esmha \"ba2t\" aw \"ba2a\"!",
+          "Reference": "اسمها \"باقت\" أو \"باقة\"!",
+          "Prediction": "اسمها \"بقت\" أو \"بقى\"",
+          "char_errors": 4
+        },
+        {
+          "ID": "87827",
+          "Franco": "|No3 el ketab| Ketab madrasi|",
+          "Reference": "|نوع الكتاب|كتاب مدرسى|",
+          "Prediction": "|نوع الكتاب| كتاب مدرسي|",
+          "char_errors": 2
+        },
+        {
+          "ID": "185896",
+          "Franco": "El2ott btet5ad mn eh?",
+          "Reference": "القطط بتتخض من إيه؟",
+          "Prediction": "القطط بتتاخد من إيه؟",
+          "char_errors": 2
+        },
+        {
+          "ID": "518716",
+          "Franco": "Elmoshkela ma3 maya el7anafeya",
+          "Reference": "المشاكل مع مية الحنفية",
+          "Prediction": "المشكلة مع مية الحنفية",
+          "char_errors": 2
+        },
+        {
+          "ID": "447018",
+          "Franco": "Momarada 3amali morakhas",
+          "Reference": "ممرض عملي مرخص",
+          "Prediction": "ممرضة عملي مرخص",
+          "char_errors": 1
+        }
+      ],
+      "extra": {
+        "raw_word_acc": 0.951832,
+        "ortho_word_acc": 0.958746,
+        "char_acc": 0.987508
+      }
+    },
+    "ver_195": {
+      "all": {
+        "pairs": 195,
+        "CER": 0.028029,
+        "WER": 0.076207,
+        "exact_match": 0.764103
+      },
+      "1-5": {
+        "pairs": 84,
+        "CER": 0.020946,
+        "WER": 0.047468,
+        "exact_match": 0.857143
+      },
+      "6-15": {
+        "pairs": 103,
+        "CER": 0.034509,
+        "WER": 0.09498,
+        "exact_match": 0.679612
+      },
+      "16+": {
+        "pairs": 8,
+        "CER": 0.006202,
+        "WER": 0.039062,
+        "exact_match": 0.875
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.026445,
+        "orthography_norm_CER": 0.026128,
+        "latin_leftover_words": 0,
+        "latin_leftover_rate": 0.0,
+        "digit_mismatch_sentences": 0
+      },
+      "sample_errors": [
+        {
+          "ID": "279717",
+          "Franco": "w .org... zy ma a7'na ben3mel!\n\netla3 men beetak! dah talab wmtaleb lesabab.",
+          "Reference": "و .org... زي ما احنا بنعمل! اطلع من بيتك! ده طلب ومطلب لسبب.",
+          "Prediction": "و.org... زي ما احنا بنعمل! اطلع من بيتك! ده طلب ومطالب لسبب.",
+          "char_errors": 2
+        },
+        {
+          "ID": "338941",
+          "Franco": "- 5al3 elsen: law elsen mtdarr bshkl kbeer,",
+          "Reference": "- خلع السِنّ: لو السِنّ متضرر بشكل كبير،",
+          "Prediction": "- خلع السن: لو السن متضرر بشكل كبير،",
+          "char_errors": 4
+        },
+        {
+          "ID": "532176",
+          "Franco": "aktar mn 50,",
+          "Reference": "أكتر من 50,",
+          "Prediction": "أكتر من 50،",
+          "char_errors": 1
+        },
+        {
+          "ID": "516446",
+          "Franco": "w bema en el-setat bet5alef 2a2al,",
+          "Reference": "وبما إن الستات بتخلف أقل،",
+          "Prediction": "وبما إن الستات بتخالف أقل،",
+          "char_errors": 1
+        },
+        {
+          "ID": "185697",
+          "Franco": "w aktar men keda.",
+          "Reference": "وأكتر من كدة.",
+          "Prediction": "وأكتر من كده.",
+          "char_errors": 1
+        }
+      ]
+    },
+    "ver_195_no_latin": {
+      "all": {
+        "pairs": 190,
+        "CER": 0.015638,
+        "WER": 0.064148,
+        "exact_match": 0.784211
+      },
+      "1-5": {
+        "pairs": 82,
+        "CER": 0.01603,
+        "WER": 0.042208,
+        "exact_match": 0.878049
+      },
+      "6-15": {
+        "pairs": 100,
+        "CER": 0.017069,
+        "WER": 0.078348,
+        "exact_match": 0.7
+      },
+      "16+": {
+        "pairs": 8,
+        "CER": 0.006202,
+        "WER": 0.039062,
+        "exact_match": 0.875
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.014156,
+        "orthography_norm_CER": 0.013827,
+        "latin_leftover_words": 0,
+        "latin_leftover_rate": 0.0,
+        "digit_mismatch_sentences": 0
+      }
+    },
+    "elapsed_seconds": 143.89
+  },
+  "fp32_beam4": {
+    "pdf_examples": [
+      {
+        "Franco": "ana 3ayz aroo7 el gam3a",
+        "Expected": "أنا عايز أروح الجامعة",
+        "Prediction": "أنا عايز أروح الجامعة",
+        "exact": true
+      },
+      {
+        "Franco": "enta 3amel eh?",
+        "Expected": "أنت عامل إيه؟",
+        "Prediction": "انت عامل ايه؟",
+        "exact": false
+      },
+      {
+        "Franco": "ana mesh fahm el mawdoo3",
+        "Expected": "أنا مش فاهم الموضوع",
+        "Prediction": "أنا مش فاهم الموضوع",
+        "exact": true
+      },
+      {
+        "Franco": "momken tesa3edny?",
+        "Expected": "ممكن تساعدني؟",
+        "Prediction": "ممكن تساعدني؟",
+        "exact": true
+      }
+    ],
+    "gold_test_500": {
+      "all": {
+        "pairs": 500,
+        "CER": 0.012535,
+        "WER": 0.048398,
+        "exact_match": 0.688
+      },
+      "1-5": {
+        "pairs": 159,
+        "CER": 0.016923,
+        "WER": 0.068447,
+        "exact_match": 0.779874
+      },
+      "6-15": {
+        "pairs": 261,
+        "CER": 0.012171,
+        "WER": 0.047016,
+        "exact_match": 0.67433
+      },
+      "16+": {
+        "pairs": 80,
+        "CER": 0.011357,
+        "WER": 0.042539,
+        "exact_match": 0.55
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.011505,
+        "orthography_norm_CER": 0.011033,
+        "latin_leftover_words": 0,
+        "latin_leftover_rate": 0.0,
+        "digit_mismatch_sentences": 0
+      },
+      "sample_errors": [
+        {
+          "ID": "284032",
+          "Franco": "- kamyarat moqawma llma2",
+          "Reference": "- كاميرات مقاومة للماء",
+          "Prediction": "- كميات مقاومة للماء",
+          "char_errors": 2
+        },
+        {
+          "ID": "284032",
+          "Franco": "- jawrab elz3anf",
+          "Reference": "- جوارب الزعانف",
+          "Prediction": "- جرب الزعانف",
+          "char_errors": 2
+        },
+        {
+          "ID": "463967",
+          "Franco": "el-ejaba: (g) hay2at banchiat raj",
+          "Reference": "الإجابة: (ج) هيئات بانشيات راج",
+          "Prediction": "الإجابة: (ج) هيئة بنشيات راج",
+          "char_errors": 3
+        },
+        {
+          "ID": "389152",
+          "Franco": "Howa kaman maw6en nahr el-asfar.",
+          "Reference": "هو كمان موطن نهر الاصفر.",
+          "Prediction": "هو كمان موطن نهر الأصفر.",
+          "char_errors": 1
+        },
+        {
+          "ID": "127248",
+          "Franco": "- bass elmadrasa elsa7ry",
+          "Reference": "- باص المدرسة السحري",
+          "Prediction": "- بس المدرسة السحرية",
+          "char_errors": 3
+        },
+        {
+          "ID": "406412",
+          "Franco": "Esmha \"ba2t\" aw \"ba2a\"!",
+          "Reference": "اسمها \"باقت\" أو \"باقة\"!",
+          "Prediction": "اسمها \"بقت\" أو \"بقى\"",
+          "char_errors": 4
+        },
+        {
+          "ID": "87827",
+          "Franco": "|No3 el ketab| Ketab madrasi|",
+          "Reference": "|نوع الكتاب|كتاب مدرسى|",
+          "Prediction": "|نوع الكتاب| كتاب مدرسي|",
+          "char_errors": 2
+        },
+        {
+          "ID": "185896",
+          "Franco": "El2ott btet5ad mn eh?",
+          "Reference": "القطط بتتخض من إيه؟",
+          "Prediction": "القطط بتتاخد من إيه؟",
+          "char_errors": 2
+        },
+        {
+          "ID": "518716",
+          "Franco": "Elmoshkela ma3 maya el7anafeya",
+          "Reference": "المشاكل مع مية الحنفية",
+          "Prediction": "المشكلة مع مية الحنفية",
+          "char_errors": 2
+        },
+        {
+          "ID": "447018",
+          "Franco": "Momarada 3amali morakhas",
+          "Reference": "ممرض عملي مرخص",
+          "Prediction": "ممرضة عملي مرخص",
+          "char_errors": 1
+        }
+      ],
+      "extra": {
+        "raw_word_acc": 0.951602,
+        "ortho_word_acc": 0.958516,
+        "char_acc": 0.987465
+      }
+    },
+    "ver_195": {
+      "all": {
+        "pairs": 195,
+        "CER": 0.02787,
+        "WER": 0.07536,
+        "exact_match": 0.764103
+      },
+      "1-5": {
+        "pairs": 84,
+        "CER": 0.020946,
+        "WER": 0.047468,
+        "exact_match": 0.857143
+      },
+      "6-15": {
+        "pairs": 103,
+        "CER": 0.034259,
+        "WER": 0.093623,
+        "exact_match": 0.679612
+      },
+      "16+": {
+        "pairs": 8,
+        "CER": 0.006202,
+        "WER": 0.039062,
+        "exact_match": 0.875
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.026287,
+        "orthography_norm_CER": 0.02597,
+        "latin_leftover_words": 0,
+        "latin_leftover_rate": 0.0,
+        "digit_mismatch_sentences": 0
+      },
+      "sample_errors": [
+        {
+          "ID": "279717",
+          "Franco": "w .org... zy ma a7'na ben3mel!\n\netla3 men beetak! dah talab wmtaleb lesabab.",
+          "Reference": "و .org... زي ما احنا بنعمل! اطلع من بيتك! ده طلب ومطلب لسبب.",
+          "Prediction": "و.org... زي ما احنا بنعمل! اطلع من بيتك! ده طلب ومطالب لسبب.",
+          "char_errors": 2
+        },
+        {
+          "ID": "338941",
+          "Franco": "- 5al3 elsen: law elsen mtdarr bshkl kbeer,",
+          "Reference": "- خلع السِنّ: لو السِنّ متضرر بشكل كبير،",
+          "Prediction": "- خلع السن: لو السن متضرر بشكل كبير،",
+          "char_errors": 4
+        },
+        {
+          "ID": "532176",
+          "Franco": "aktar mn 50,",
+          "Reference": "أكتر من 50,",
+          "Prediction": "أكتر من 50،",
+          "char_errors": 1
+        },
+        {
+          "ID": "516446",
+          "Franco": "w bema en el-setat bet5alef 2a2al,",
+          "Reference": "وبما إن الستات بتخلف أقل،",
+          "Prediction": "وبما إن الستات بتخالف أقل،",
+          "char_errors": 1
+        },
+        {
+          "ID": "185697",
+          "Franco": "w aktar men keda.",
+          "Reference": "وأكتر من كدة.",
+          "Prediction": "وأكتر من كده.",
+          "char_errors": 1
+        }
+      ]
+    },
+    "ver_195_no_latin": {
+      "all": {
+        "pairs": 190,
+        "CER": 0.015473,
+        "WER": 0.063269,
+        "exact_match": 0.784211
+      },
+      "1-5": {
+        "pairs": 82,
+        "CER": 0.01603,
+        "WER": 0.042208,
+        "exact_match": 0.878049
+      },
+      "6-15": {
+        "pairs": 100,
+        "CER": 0.016807,
+        "WER": 0.076923,
+        "exact_match": 0.7
+      },
+      "16+": {
+        "pairs": 8,
+        "CER": 0.006202,
+        "WER": 0.039062,
+        "exact_match": 0.875
+      },
+      "taxonomy": {
+        "hamza_norm_CER": 0.013992,
+        "orthography_norm_CER": 0.013663,
+        "latin_leftover_words": 0,
+        "latin_leftover_rate": 0.0,
+        "digit_mismatch_sentences": 0
+      }
+    },
+    "elapsed_seconds": 30.59
+  }
+}
