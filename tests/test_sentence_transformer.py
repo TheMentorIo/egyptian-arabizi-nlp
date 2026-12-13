@@ -132,15 +132,32 @@ class SentenceTransformerTests(unittest.TestCase):
             )
             self.assertIs(model.lm_head.weight, model.embed.weight)
 
+            model.eval()
             src = torch.tensor([[BOS_ID, 5, 6, 7], [BOS_ID, 5, 6, PAD_ID]], dtype=torch.long)
-            tgt = torch.tensor([[BOS_ID, 8, 9], [BOS_ID, 8, PAD_ID]], dtype=torch.long)
-            logits = model(src, tgt)
-            self.assertEqual(logits.shape, (2, 3, sp.get_piece_size()))
+            tgt = torch.tensor([[BOS_ID, 8, 9], [BOS_ID, 8, 10]], dtype=torch.long)
+            with torch.inference_mode():
+                logits = model(src, tgt)
+                self.assertEqual(logits.shape, (2, 3, sp.get_piece_size()))
+
+                # Verify incremental KV-cache matches full-sequence uncached forward within 1e-4
+                src_pad = src.eq(PAD_ID)
+                mem = model.encode(src, src_key_padding_mask=src_pad)
+                ckv = model._precompute_cross_kv(mem)
+                cmask = model._build_cross_attn_mask(src_pad, mem.dtype)
+                pkv = None
+                step_logits = []
+                for pos_i in range(tgt.size(1)):
+                    sl, pkv = model._decode_step_cached(tgt[:, pos_i], pos_i, ckv, cmask, pkv)
+                    step_logits.append(sl.unsqueeze(1))
+                cached_logits = torch.cat(step_logits, dim=1)
+                self.assertLess((cached_logits - logits).abs().max().item(), 1e-4)
 
             greedy = model.decode_greedy(src, max_new_tokens=10)
             beam = model.decode_beam(src, beam_size=3, max_new_tokens=10)
+            beam_1 = model.decode_beam(src, beam_size=1, max_new_tokens=10)
             self.assertEqual(len(greedy), 2)
             self.assertEqual(len(beam), 2)
+            self.assertEqual(beam_1, greedy)
 
             # Force decoder to echo sentinel ⟦0⟧..⟦3⟧ cleanly and ensure protected-span restore keeps exact spans
             # even if Franco contains apostrophe digraphs like 3'areeba / 7'las.
@@ -241,6 +258,17 @@ class SentenceTransformerTests(unittest.TestCase):
             self.assertIsInstance(pred, str)
             # Protected span must always round-trip cleanly if emitted or absent, no leaked sentinel tokens
             self.assertNotIn("⟦", pred)
+
+            # Verify dynamic int8 quantization on CPU works without PyTorch MHA fastpath crash
+            loaded_q = SentenceTransformerTransliterator.load(
+                ckpt_path=out_dir / "sentence_transformer_best.pt",
+                spm_path=out_dir / "spm_franco_ar.model",
+                device="cpu",
+                quantize_cpu=True,
+            )
+            pred_q = loaded_q.predict("visit https://example.com bokra", beam_size=2)
+            self.assertIsInstance(pred_q, str)
+            self.assertNotIn("⟦", pred_q)
 
 
 if __name__ == "__main__":

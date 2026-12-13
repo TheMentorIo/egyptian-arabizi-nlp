@@ -58,7 +58,7 @@ def _predict_multiline_chunk(
 def generate_submission(
     input_path: Path,
     output_path: Path,
-    model_name: str = "hybrid_final",
+    model_name: str = "sentence_transformer",
     chunk_size: int = 2000,
     batch_size: int = 256,
     resume: bool = True,
@@ -160,10 +160,10 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="Output submission CSV")
     parser.add_argument(
         "--model",
-        default="hybrid_final",
+        default="sentence_transformer",
         choices=(
-            "hybrid_final",
             "sentence_transformer",
+            "hybrid_final",
             "stat_viterbi_lm",
             "rnn_context",
             "rnn_char",

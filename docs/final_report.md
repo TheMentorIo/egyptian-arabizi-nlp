@@ -7,23 +7,25 @@
 
 ## 1. Executive Summary & Final Model Selection
 
-We built an end-to-end, reproducible, and crash-resumable Egyptian Arabizi (Franco-Arabic) → Egyptian Arabic transliteration system trained locally on CPU (Intel Core i5-8400H, 4 cores, 15 GB RAM).
+We built an end-to-end, reproducible, and crash-resumable Egyptian Arabizi (Franco-Arabic) → Egyptian Arabic transliteration system trained 100% from scratch on the supplied `dataset.csv` (across CPU statistical/hybrid stages and a Colab GPU 6+6 Seq2Seq Transformer).
 
 - **Data Recovery Breakthrough (`Cleaning v2`):** The initial conservative phonetic extractor ([clean_pairs.py](file:///home/thementor/Desktop/project/Nlp%20Project/clean_pairs.py)) retained only **3.66%** of raw Franco characters (41 whole paragraphs) due to asymmetric vowel deletion (`FR_MAP` deleting `a/e/i/o/u` while `AR_MAP` kept `ي/و`). Our upgraded [cleaning/clean_v2.py](file:///home/thementor/Desktop/project/Nlp%20Project/cleaning/clean_v2.py) recovered **90.65%** of raw Franco characters (**8,884,109** zero-leakage training pairs and **469,612** dev pairs) while rejecting script noise and semantic hallucinations.
-- **English-as-Franco Domain Policy:** Every Latin/English token in the input is treated as Franco and transliterated phonetically into Egyptian Arabic script (e.g., `org` → `أورج`, `book` → `بوك`, `facebook` → `فيسبوك`, `python` → `بايثون`), leaving **0 untransliterated Latin words (`0.00%`)** on `dev_eval_10k` and `gold_test_500`.
-- **Stage-by-Stage Optimization (`v2 → v3/v4`) & Stage 5 Repair:**
-  - **Stage 1 (`modeling/features.py`):** Added mixed-script and proclitic+digit normalization (`w10→w-10`, `5tوتين→5twtyn`), `soft_dedup` consonant alignment (`gededa→جديدة`, `geded→جديد`), tanween `-an` stem matching (`gedan→جدا`, `aslan→أصلا`), leading-glottal 1-edit alignment (`abl→قبل`), `fs_tok` proclitic merge guards (`w ba3deen`), and `1:2` suffix-split guards (`l3almna→لعالم`).
-  - **Stage 2 (`modeling/models/statistical_lm.py`):** Added Pass B compound proclitic priors (`3al→على ال`, `fel/fil→في ال`, `ll/lel→لل`) and a data-driven **2:1 proclitic consistency rescue** over ~4,000 proclitic+stem entries using `unigrams`, cutting `stat_viterbi_lm` `dev_10k` CER from `7.42% → 6.67%` (`WER 21.58% → 19.19%`).
-  - **Stage 3 (`modeling/neural_data.py` & `modeling/train_neural.py`):** Built strict `1:1` `neural_data_v3` (`140,000` train / `5,000` val), upgraded `Seq2SeqRNN` (`hidden_dim=160, 2` enc layers → `985,905` params, `val_word_CER=5.92%`, `EM=80.46%`) and `Seq2SeqTransformer` (`3+3` Pre-LN layers → `1,015,121` params, `val_word_CER=5.96%`, `EM=80.88%`) with anti-repetition loop and proportional length guards in `decode_greedy`.
-  - **Stage 4 (`modeling/models/hybrid_decoder.py`):** Added centered relative neural scoring with `ambig_thresh=0.94` confidence gating (`lambda_lm=0.06`, `lambda_neural=0.15` RNN, `lambda_trans=0.12` Transformer).
-  - **Stage 5 (`modeling/models/repair_stage.py`):** Added `PostDecodeRepairer` for OOV repetition-loop recovery, attested `وو` protection/repair, and bidirectional left+right trigram+neural contextual homograph polish (`repair_lm_weight=0.40`, `repair_margin=0.45`), resolving cases such as `ana mesh fahm el mawdoo3` → `أنا مش فاهم الموضوع`.
-- **Final Selected System (`hybrid_final` — Model 4 + Stage 5):**
-  - **`gold_test_500.tsv` (500 strictly unseen gold sentences):** **95.09% Raw WordAcc** (**96.11% Ortho WordAcc**, **69.00% Exact Match**) and **98.79% CharAcc** (`1.21% CER`) — surpassing both `≥95%` WordAcc and `≥98%` CharAcc targets (and outperforming `hybrid_no_repair`: `94.54%` WordAcc / `98.66%` CharAcc / `66.00%` EM).
-  - **`dev_eval_10k` (10,000 unbiased sentences):** **6.42% CER**, **18.30% WER**, **14.46% Exact Match** (**60.3% relative CER reduction** and **7.95× higher exact match** vs `baseline_v1`; improved from `8.00%` CER in v1 and `7.22%` CER in v2).
-  - **`dev_eval_10k_no_latin` (9,385 pure-Arabic-reference sentences):** **5.65% CER**, **17.45% WER**, **15.41% Exact Match**.
-  - **`dev_eval_10k_literal_92` (6,001 `sim >= 0.92` sentences):** **4.30% CER**.
-  - **`verified_195` (195 human-confirmed audit pairs):** **2.90% CER**, **75.38% Exact Match** overall, and **1.37% CER** on the 190 pure-Arabic audit rows (`verified_195_no_latin`).
-  - **`dev_v1_61k` (61,828 legacy phonetic split):** **2.57% CER**, **7.44% WER**, **72.22% Exact Match**.
+- **English-as-Franco Domain Policy:** Every Latin/English token in the input is treated as Franco and transliterated phonetically into Egyptian Arabic script (e.g., `org` → `أورج`, `book` → `بوك`, `facebook` → `فيسبوك`, `python` → `بايثون`), while non-linguistic entities (`URLs`, `emails`, `dates`, `times`, `numbers`) are preserved via shared protected-span masking ([protected_spans.py](file:///home/thementor/Desktop/project/Nlp%20Project/modeling/protected_spans.py)).
+- **Stages 1–5 (`hybrid_final` — Strong CPU/Lexical Fallback):**
+  - **Stage 1 (`modeling/features.py`):** Mixed-script and proclitic+digit normalization (`w10→w-10`), `soft_dedup` consonant alignment, tanween `-an` stem matching, and proclitic guards.
+  - **Stage 2 (`modeling/models/statistical_lm.py`):** 1.76M-entry lexicon + 3-gram Arabic LM + 2:1 proclitic consistency rescue (`dev_10k`: `6.67%` CER).
+  - **Stage 3 (`modeling/neural_data.py` & `modeling/train_neural.py`):** Word-level context `Seq2SeqRNN` (`985,905` params) and `Seq2SeqTransformer` (`1,015,121` params).
+  - **Stage 4 & 5 (`modeling/models/hybrid_decoder.py`, `modeling/models/repair_stage.py`, `iterative/reranker.py`):** Upgraded in Phase 9 with protected-span masking, dual neural OOV decoding, ambiguous neural OOV rescue, and a train-only pairwise contextual linear reranker (`dev_eval_10k`: **6.23% CER**, **18.19% WER**, **14.92% EM**, `0` missing protected spans).
+- **Final Selected System (`sentence_transformer` — Phase 10 Full-Sentence 6+6 Transformer, Promoted Default):**
+  - **Architecture & Data:** SentencePiece Unigram (`vocab=8,192`, byte fallback, atomic protected-span tokens `⟦0⟧`..`⟦15⟧`) + 6-encoder / 6-decoder Pre-LN Transformer (`d_model=512`, `nhead=8`, `d_ff=2048`, tied embeddings) trained via [modeling/train_sentence_transformer.py](file:///home/thementor/Desktop/project/Nlp%20Project/modeling/train_sentence_transformer.py) on `2,500,000` raw-orthography sentences (`sim >= 0.85`, preserving tanween `ً`) prepared by [modeling/prepare_sentence_data.py](file:///home/thementor/Desktop/project/Nlp%20Project/modeling/prepare_sentence_data.py), with exact incremental KV-cache + CPU int8 FFN quantization (`beam_size=4`, `7.29 rows/s` on CPU).
+  - **`dev_eval_10k` (10,000 unbiased sealed sentences):** **3.78% CER** (`0.037763`), **10.84% WER** (`0.108438`), **30.85% Exact Match** — cutting CER by **39.4% relative** (`-2.46%` abs), cutting WER by **40.4% relative** (`-7.35%` abs), and **more than doubling Exact Match** vs promoted `hybrid_final` (`6.23%` CER / `18.19%` WER / `14.92%` EM). Paired bootstrap 95% CI: **-2.478% abs CER (`[-2.569%, -2.381%]`, `P(better) = 1.000`)**.
+  - **`dev_eval_10k_literal_92` (6,001 `sim >= 0.92` sentences):** **2.45% CER**, **8.18% WER**, **39.08% Exact Match**.
+  - **`dev_eval_10k_no_latin` (9,385 pure-Arabic-reference sentences):** **3.53% CER**, **10.50% WER**, **31.84% Exact Match**.
+  - **`gold_test_500.tsv` (500 strictly unseen gold sentences):** **95.18% Raw WordAcc** (**95.87% Ortho WordAcc**, **69.00% Exact Match**) and **98.75% CharAcc** (`1.25% CER`).
+  - **`verified_195` (195 human-confirmed audit pairs):** **2.80% CER**, **7.62% WER**, **76.41% Exact Match** (`1.56% CER` on pure-Arabic `ver_195_no_latin`; `fp32`: `2.79% CER` / `1.55% no_lat`).
+  - **`dev_tune_1k` (1,000 tuning passages):** **3.68% CER**, **11.00% WER**, **29.30% Exact Match**, `3,600` linguistic char errors (vs `5,549` on `hybrid_final`).
+  - **4 Official `NLP-Project-F26.pdf` Examples:** `3/4` exact matches (`ana 3ayz aroo7 el gam3a` → `أنا عايز أروح الجامعة`, `ana mesh fahm el mawdoo3` → `أنا مش فاهم الموضوع`, `momken tesa3edny?` → `ممكن تساعدني؟`, plus `enta 3amel eh?` → `انت عامل ايه؟` vs ref `أنت عامل إيه؟`).
+  - **Protected-Span Tradeoff Note:** `sentence_transformer` halves `protected_char_errors` (`11 → 6`, `false_protection_count = 0`), though the Seq2Seq decoder omitted `39` of `2,744` sentinel placeholders (`missing_spans = 39`, `expected_copy_failures = 198` vs `138` with `0` missing on `hybrid_final`). `hybrid_final` remains selectable via `--model hybrid_final` when deterministic `0`-missing span guarantees take priority over linguistic CER/EM.
 
 ---
 
@@ -45,11 +47,12 @@ dataset.csv (542,947 multi-line docs, 3.25 GB)
    │      ├── results/models/transformer_context_best.pt (3+3 Pre-LN Transformer, 1,015,121 params, 5.96% val word CER)
    │      └── results/models/rnn_char_best.pt            (Char-only BiGRU+Attn ablation)
    │
-   ├─► Stage 4: modeling/models/hybrid_decoder.py (Viterbi + gated RNN/Transformer rescoring + OOV beam)
+   ├─► Stage 4 & 5: modeling/models/hybrid_decoder.py + repair_stage.py + iterative/reranker.py
    │
-   ├─► Stage 5: modeling/models/repair_stage.py (PostDecodeRepairer: OOV loop guard + bidirectional trigram polish)
+   ├─► Phase 10 (Selected): modeling/prepare_sentence_data.py -> modeling/train_sentence_transformer.py
+   │      └── results/models/sentence_transformer_infer.pt + spm_franco_ar.model (6+6 Pre-LN Seq2Seq, KV-cached beam=4)
    │
-   └─► Deliverables: predict_submission.py (resumable batch CSV CLI) & demo/app.py (Flask web + CLI demo)
+   └─► Deliverables: predict_submission.py (default: sentence_transformer) & demo/app.py (Flask web + CLI demo)
 ```
 
 ---
@@ -75,21 +78,23 @@ Built by [modeling/build_gold_test.py](file:///home/thementor/Desktop/project/Nl
 | `transformer_context` (F4 + Model 3 v3) | 10.56% | 35.30% | 3.69% | 8.38% | 81.52% | 95.57% | 5.70% / 4.31% | 44.62% |
 | `stat_viterbi_lm` (Model 1 v4) | 6.67% | 19.19% | 13.15% | 4.54% | 94.01% | 98.49% | 3.06% / 1.53% | 71.79% |
 | `hybrid_no_repair` (Model 4) | 6.50% | 18.69% | 13.72% | 4.39% | 94.54% | 98.66% | 2.91% / 1.40% | 74.36% |
-| **`hybrid_final` (Model 4+5 — Selected)** | **6.42%** | **18.30%** | **14.46%** | **4.30%** | **95.09%** | **98.79%** | 2.90% / **1.37%** | **75.38%** |
+| `hybrid_final` (v4 baseline) | 6.42% | 18.30% | 14.46% | 4.30% | 95.09% | **98.79%** | 2.90% / **1.37%** | 75.38% |
+| `hybrid_final` (Phase 9 promoted) | 6.23% | 18.19% | 14.92% | 4.04% | — | — | — | — |
+| **`sentence_transformer` (6+6 KV int8, Selected)** | **3.78%** | **10.84%** | **30.85%** | **2.45%** | **95.18%** | 98.75% | **2.80%** / 1.56% | **76.41%** |
 
 **Progression Summary (`dev_eval_10k`):**
-- `baseline_v1` (16.18%) → v1 `hybrid_final` (8.00%) → v2 `hybrid_final` (7.22%) → v4 `hybrid_no_repair` (6.50%) → **v4 `hybrid_final` + Stage 5 Repair (`6.42%` CER / `18.30%` WER / `14.46%` EM)**.
-- Length-bucket progression on `dev_eval_10k` (`hybrid_final`): `1–5` words: **7.72% CER / 52.15% EM**; `6–15` words: **6.74% CER / 20.00% EM**; `16+` words: **6.30% CER / 5.60% EM**.
-- Stage 5 `PostDecodeRepairer` improves every benchmark simultaneously: `gold_test_500` WordAcc **+0.55%** (`94.54% → 95.09%`), Exact Match **+3.00%** (`66.00% → 69.00%`), `dev_10k` EM **+0.74%** (`13.72% → 14.46%`), and `ver_195` EM **+1.02%** (`74.36% → 75.38%`).
+- `baseline_v1` (16.18%) → v1 `hybrid_final` (8.00%) → v2 `hybrid_final` (7.22%) → v4 `hybrid_final` (6.42%) → Phase 9 `hybrid_final` (6.23%) → **Phase 10 `sentence_transformer` (`3.78%` CER / `10.84%` WER / `30.85%` EM)**.
+- Length-bucket progression on `dev_eval_10k` (`sentence_transformer`): `1–5` words: **4.36% CER / 63.64% EM**; `6–15` words: **3.92% CER / 39.59% EM**; `16+` words: **3.72% CER / 20.77% EM**.
+- Complete validation outputs are saved in [sentence_transformer_val.json](file:///home/thementor/Desktop/project/Nlp%20Project/results/experiments/sentence_transformer_val.json) and [final_submission_validation.json](file:///home/thementor/Desktop/project/Nlp%20Project/results/experiments/final_submission_validation.json).
 
 ---
 
-## 5. Deliverables, Submission & Verification
+## 5. Deliverables, Submission & Verification (`NLP-Project-F26.pdf`)
 
-- **Saved Weights & Checkpoints (`results/models/`):** `statistical_lm.pkl.gz`, `rnn_char_best.pt`, `rnn_context_best.pt`, `transformer_context_best.pt`, and `hybrid_config.json`.
-- **Hidden Test-Set Submission CLI ([predict_submission.py](file:///home/thementor/Desktop/project/Nlp%20Project/predict_submission.py)):** Resumable shard-checkpointed inference supporting multi-line paragraphs and ID integrity checks.
-- **Interactive Web & CLI Demo ([demo/app.py](file:///home/thementor/Desktop/project/Nlp%20Project/demo/app.py)):** Live Flask web comparison UI, `--cli`, and `--text` modes.
-- **Automated Verification:** **33/33 unit tests** passing across [tests/](file:///home/thementor/Desktop/project/Nlp%20Project/tests/).
+1. **Final Project Document:** This report ([docs/final_report.md](file:///home/thementor/Desktop/project/Nlp%20Project/docs/final_report.md)), [README.md](file:///home/thementor/Desktop/project/Nlp%20Project/README.md), and [PROGRESS.md](file:///home/thementor/Desktop/project/Nlp%20Project/PROGRESS.md) covering all pipeline stages, preprocessing, feature extraction (4 representations), multiple model families, CER/WER/Exact-Match comparisons, and final model selection.
+2. **Code & Notebooks:** Preprocessing ([cleaning/clean_v2.py](file:///home/thementor/Desktop/project/Nlp%20Project/cleaning/clean_v2.py), [modeling/prepare_sentence_data.py](file:///home/thementor/Desktop/project/Nlp%20Project/modeling/prepare_sentence_data.py)), training ([modeling/models/statistical_lm.py](file:///home/thementor/Desktop/project/Nlp%20Project/modeling/models/statistical_lm.py), [modeling/train_neural.py](file:///home/thementor/Desktop/project/Nlp%20Project/modeling/train_neural.py), [modeling/train_sentence_transformer.py](file:///home/thementor/Desktop/project/Nlp%20Project/modeling/train_sentence_transformer.py), [notebooks/train_sentence_transformer_colab.ipynb](file:///home/thementor/Desktop/project/Nlp%20Project/notebooks/train_sentence_transformer_colab.ipynb)), evaluation ([modeling/eval_suite.py](file:///home/thementor/Desktop/project/Nlp%20Project/modeling/eval_suite.py)), and submission ([predict_submission.py](file:///home/thementor/Desktop/project/Nlp%20Project/predict_submission.py)).
+3. **Final Model Weights (`results/models/`):** Compact inference checkpoint `sentence_transformer_infer.pt` (`184.4 MB`) + `spm_franco_ar.model` (`371 KB`) (alongside `sentence_transformer_best.pt`, `statistical_lm.pkl.gz`, `rnn_char_best.pt`, `rnn_context_best.pt`, `transformer_context_best.pt`, `reranker_v1.json`, and `hybrid_config.json`).
+4. **Working Demo & Submission CLI Verification:** Verified via end-to-end 10-row multi-line submission dry-run (`predict_submission.py --model sentence_transformer`, 10/10 non-empty verified outputs), `demo/app.py --text` + Flask API `/health` & `/api/transliterate`, and **60/60 unit tests** passing across [tests/](file:///home/thementor/Desktop/project/Nlp%20Project/tests/).
 
 ---
 
